@@ -9,12 +9,13 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="#eventi">FANTA <b>RIFTBOUND</b></a><div class="links"><a href="#eventi">Eventi</a><a href="/squadre.html">Squadre</a><a href="#punteggi">Punteggi</a><a href="#guida">Guida</a></div><div id="account"><a class="button discord" href="/api/auth">Accedi con Discord</a></div></nav></header>
+<header><nav class="wrap"><a class="brand" href="#eventi">FANTA <b>RIFTBOUND</b></a><div class="links"><a href="#eventi">Eventi</a><a href="/squadre.html">Squadre</a><a href="#punteggi">Punteggi</a><a href="#guida">Guida</a><a id="admin-link" href="/admin.html" hidden>Admin</a></div><div id="account"><a class="button discord" href="/api/auth">Accedi con Discord</a></div></nav></header>
 <main class="wrap">
 <section class="hero" id="eventi">
 <div class="hero-copy"><p class="eyebrow" id="edition">PRIMA EDIZIONE</p><h1>La tua squadra.<br><em>Il tuo Rift.</em></h1><p>Scegli i tuoi giocatori, nomina il capitano e scala la classifica del Fanta Riftbound.</p><a class="button primary" href="#squadra">Crea la squadra</a></div>
 <div class="art" aria-hidden="true"><div class="card side left"></div><div class="card side right"></div><div class="card central"><div class="gem"></div></div></div>
 </section>
+<section class="panel lower"><h2>Eventi della lega</h2><ul id="scoring-events"></ul></section>
 <p id="notice" role="status" hidden></p>
 <section class="draft" id="squadra">
 <div><p class="eyebrow">LA ROSA</p><h2>Giocatori</h2><label class="sr" for="search">Cerca giocatore o nickname</label><input id="search" type="search" placeholder="Cerca giocatore o nickname"><div id="players" class="players"></div></div>

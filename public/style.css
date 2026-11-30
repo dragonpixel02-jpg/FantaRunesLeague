@@ -8,5 +8,8 @@
 .page-title{font-size:clamp(2rem,6vw,4rem);margin-bottom:16px}
 #teams article h3{margin:0 0 6px;overflow-wrap:anywhere}
 #teams article ul{padding-left:20px;margin-bottom:0}
-#placement-form{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-#placement-form select{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:.6rem;border-radius:8px;font:inherit}
+
+.admin-form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:16px}
+.admin-form label{display:grid;gap:4px;max-width:100%}
+.admin-form input,.admin-form select{min-width:0;max-width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:.6rem;border-radius:8px;font:inherit}
+.admin-form p{flex-basis:100%;margin:0;color:var(--muted)}

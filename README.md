@@ -20,12 +20,13 @@ Esegui `npm test`. Per avviare sito e API usa `vercel dev`.
 ## Squadre e amministrazione
 
 La pagina Squadre mostra pubblicamente le formazioni salvate e il totale.
-Gli utenti Discord con username esatti `tigerdeath` e `giobbe` possono assegnare
-un piazzamento per giocatore. Per usare identificativi immutabili, imposta
+Gli utenti Discord con username esatti `tigerdeath` e `giobbe` vedono la pagina Admin. Possono creare eventi, aggiungere giocatori alla rosa
+e assegnare un piazzamento per giocatore in ciascun evento. Per usare identificativi immutabili, imposta
 `DISCORD_ADMIN_IDS` con i due ID Discord separati da virgola. Dopo questa
 configurazione l'autorizzazione usa esclusivamente gli ID.
 
 I piazzamenti salvati da un admin aggiornano la classifica. Ogni piazzamento
-sostituisce il precedente e il moltiplicatore del capitano si applica al totale.
+sostituisce il precedente per quello stesso evento. I punti degli eventi si sommano
+e il moltiplicatore del capitano si applica al totale.
 Gli amministratori già autenticati devono uscire e rientrare una volta per
 aggiornare la sessione con lo username Discord.

@@ -6,10 +6,11 @@ const read = async url => {
 };
 
 async function start() {
-  const {event,players,scores} = await read('/league.json');
+  const {event,players:basePlayers,scores} = await read('/league.json');
   const access = new URLSearchParams(location.search).get('accesso');
   const notice = byId('notice');
   const status = await read('/api/league').catch(() => null);
+  const players = status?.players ?? basePlayers;
   const draftKey = 'fanta:draft:' + event.id;
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch {}
@@ -26,6 +27,13 @@ async function start() {
     notice.hidden = false;
     notice.textContent = access === 'configurazione' ? 'Il login Discord è in attesa di configurazione.' :
       access ? 'Accesso Discord non riuscito. Riprova.' : 'Il servizio delle squadre è momentaneamente indisponibile.';
+  }
+  byId('admin-link').hidden = !status?.admin;
+  const events = byId('scoring-events');
+  for (const event of status?.events ?? []) {
+    const item = document.createElement('li');
+    item.textContent = event.name;
+    events.append(item);
   }
   if (status?.user) {
     const form = document.createElement('form');

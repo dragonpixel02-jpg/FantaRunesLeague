@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Fanta Riftbound</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/admin.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="/">FANTA <b>RIFTBOUND</b></a><div class="links"><a href="/">Eventi</a><a href="/squadre.html">Squadre</a><a id="admin-link" href="/admin.html" aria-current="page" hidden>Admin</a></div></nav></header>
+<main class="wrap">
+<p id="access" role="status">Controllo accesso…</p>
+<div id="controls" hidden>
+<h1 class="page-title">Admin</h1>
+<section class="panel lower"><h2>Assegna piazzamenti</h2>
+<form id="placement-form" class="admin-form">
+<label>Evento <select name="eventId" required></select></label>
+<label>Giocatore <select name="id" required></select></label>
+<label>Piazzamento <select name="placement"></select></label>
+<button class="button primary">Salva piazzamento</button>
+<p role="status"></p>
+</form>
+</section>
+<section class="panel lower"><h2>Crea evento</h2>
+<form id="event-form" class="admin-form">
+<label>Nome evento <input name="name" maxlength="80" required></label>
+<button class="button primary">Crea evento</button>
+<p role="status"></p>
+</form>
+</section>
+<section class="panel lower"><h2>Aggiungi giocatore</h2>
+<form id="player-form" class="admin-form">
+<label>Nome <input name="name" maxlength="80" required></label>
+<label>Nickname (facoltativo) <input name="nickname" maxlength="60"></label>
+<button class="button primary">Aggiungi alla rosa</button>
+<p role="status"></p>
+</form>
+</section>
+</div>
+</main>
+</body>
+</html>
