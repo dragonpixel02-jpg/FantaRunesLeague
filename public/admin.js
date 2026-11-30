@@ -4,26 +4,45 @@ const eventField = placementForm.elements.namedItem('eventId');
 const playerField = placementForm.elements.namedItem('id');
 const placementField = placementForm.elements.namedItem('placement');
 const forms = [...document.querySelectorAll('.admin-form')];
-const editForm = byId('bonus-edit');
 const assignForm = byId('bonus-assign');
-const bonusEvent = editForm.elements.namedItem('eventId');
 const bonusPlayer = assignForm.elements.namedItem('id');
 const scoringForm = byId('scoring-form');
 const scoringField = scoringForm.elements.namedItem('rule');
 let state;
 
+function scoringRules() {
+  const withKind = (rules, kind) => rules.map(rule => ({...rule,kind,key:kind + ':' + rule.id}));
+  return [
+    ...withKind(state.scoringRules.tops, 'top'),
+    ...withKind(state.scoringRules.legacy, 'legacy'),
+    ...withKind(state.bonuses, 'bonus')
+  ].sort((a,b) => a.name.localeCompare(b.name, 'it', {numeric:true}));
+}
+
+function selectedRule() {
+  return scoringRules().find(item => item.key === scoringField.value);
+}
+
+function showBonusAssignment() {
+  const rule = selectedRule();
+  assignForm.elements.namedItem('assigned').value = rule?.players?.includes(Number(bonusPlayer.value)) ? 'yes' : 'no';
+}
+
 function showScoringRule() {
-  const rule = scoringRules().find(item => item.key === scoringField.value);
+  const rule = selectedRule();
+  byId('event-edit-fields').hidden = !rule;
+  assignForm.hidden = rule?.kind !== 'bonus';
   if (!rule) return;
   scoringForm.elements.namedItem('name').value = rule.name;
   const points = scoringForm.elements.namedItem('points');
-  const top = rule.kind === 'top';
-  byId('scoring-points').hidden = !top;
-  points.required = top;
-  points.value = top ? rule.points : '';
+  const legacy = rule.kind === 'legacy';
+  byId('scoring-points').hidden = legacy;
+  points.required = !legacy;
+  points.value = legacy ? '' : rule.points;
+  byId('scoring-status').hidden = rule.kind === 'bonus';
   const overrides = byId('override-fields');
-  byId('scoring-overrides').hidden = top;
-  overrides.replaceChildren(...(top ? [] : state.scoringRules.tops.map(item => {
+  byId('scoring-overrides').hidden = !legacy;
+  overrides.replaceChildren(...(legacy ? state.scoringRules.tops.map(item => {
     const label = document.createElement('label');
     label.textContent = item.name;
     const input = document.createElement('input');
@@ -35,27 +54,8 @@ function showScoringRule() {
     input.value = rule.overrides?.[item.id] ?? '';
     label.append(input);
     return label;
-  })));
-  scoringForm.elements.namedItem('enabled').value = rule.enabled ? 'yes' : 'no';
-}
-
-function scoringRules() {
-  return Object.entries(state.scoringRules).flatMap(([group, entries]) => entries.map(rule => {
-    const kind = group === 'tops' ? 'top' : 'legacy';
-    return {...rule,kind,key:kind + ':' + rule.id};
-  }));
-}
-
-function showBonusAssignment() {
-  const bonus = state.bonuses.find(item => item.id === bonusEvent.value);
-  assignForm.elements.namedItem('assigned').value = bonus?.players.includes(Number(bonusPlayer.value)) ? 'yes' : 'no';
-}
-
-function showBonus() {
-  const bonus = state.bonuses.find(item => item.id === bonusEvent.value);
-  if (!bonus) return;
-  editForm.elements.namedItem('name').value = bonus.name;
-  editForm.elements.namedItem('points').value = bonus.points;
+  }) : []));
+  scoringForm.elements.namedItem('enabled').value = rule.enabled === false ? 'no' : 'yes';
   showBonusAssignment();
 }
 
@@ -70,9 +70,8 @@ function showPlacement() {
   placementField.value = state.byEvent[eventField.value]?.[playerField.value] ?? '';
 }
 
-function render(selectedBonus = bonusEvent.value) {
+function render(selectedKey = scoringField.value) {
   const selectedEvent = eventField.value;
-  const selectedRule = scoringField.value;
   const selectedBonusPlayer = bonusPlayer.value;
   const selectedPlayer = playerField.value;
   eventField.replaceChildren(...state.events.map(({id,name}) => new Option(name,id)));
@@ -87,15 +86,11 @@ function render(selectedBonus = bonusEvent.value) {
     new Option(nickname ? name + ' · ' + nickname : name, index + 1));
   bonusPlayer.replaceChildren(...options);
   if (selectedBonusPlayer) bonusPlayer.value = selectedBonusPlayer;
-  bonusEvent.replaceChildren(...state.bonuses.map(({id,name,points}) => new Option(name + ' · ' + points + ' pt', id)));
-  if (state.bonuses.some(bonus => bonus.id === selectedBonus)) bonusEvent.value = selectedBonus;
-  byId('bonus-controls').hidden = !state.bonuses.length;
-  byId('no-bonuses').hidden = Boolean(state.bonuses.length);
-  showBonus();
   const rules = scoringRules();
   scoringField.replaceChildren(...rules.map(rule => new Option(
-    rule.name + (rule.enabled ? '' : ' (disattivato)'), rule.key)));
-  if (rules.some(rule => rule.key === selectedRule)) scoringField.value = selectedRule;
+    rule.name + (rule.enabled === false ? ' (disattivato)' : ''), rule.key)));
+  if (!rules.length) scoringField.append(new Option('Nessun evento', ''));
+  if (rules.some(rule => rule.key === selectedKey)) scoringField.value = selectedKey;
   showScoringRule();
   placementForm.querySelector('button').disabled = !state.events.length;
 }
@@ -103,13 +98,13 @@ function render(selectedBonus = bonusEvent.value) {
 async function save(form, body, success) {
   const controls = forms.flatMap(item => [...item.elements]);
   controls.forEach(control => { control.disabled = true; });
-  const feedback = body.action === 'removeEvent' ? byId('bonus-feedback') : form.querySelector('[role=status]');
+  const feedback = form.querySelector('[role=status]');
   feedback.textContent = 'Salvataggio…';
   try {
     const result = await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     state = await request();
     if (body.action === 'createEvent' || body.action === 'addPlayer') form.reset();
-    render(body.action === 'createEvent' ? result.id : undefined);
+    render(body.action === 'createEvent' ? 'bonus:' + result.id : undefined);
     feedback.textContent = success;
   } catch (error) {
     feedback.textContent = error.message;
@@ -126,7 +121,7 @@ function bind(form, action, success) {
     if ('id' in fields) fields.id = Number(fields.id);
     if ('points' in fields) fields.points = Number(fields.points);
     if (action === 'assignEvent') {
-      fields.eventId = bonusEvent.value;
+      fields.eventId = selectedRule().id;
       fields.assigned = fields.assigned === 'yes';
     }
     save(form, {action,...fields}, success);
@@ -154,23 +149,30 @@ async function start() {
   eventField.addEventListener('change', () => render());
   playerField.addEventListener('change', showPlacement);
   bind(placementForm, 'placement', 'Piazzamento salvato.');
-  bonusEvent.addEventListener('change', showBonus);
   bonusPlayer.addEventListener('change', showBonusAssignment);
   scoringField.addEventListener('change', showScoringRule);
   scoringForm.addEventListener('submit', event => {
     event.preventDefault();
-    const rule = scoringRules().find(item => item.key === scoringField.value);
+    const rule = selectedRule();
+    if (!rule) return;
     const fields = new FormData(scoringForm);
     const overrides = Object.fromEntries([...fields].filter(([key,value]) =>
       key.startsWith('override:') && value !== '').map(([key,value]) => [key.slice(9),Number(value)]));
+    if (rule.kind === 'bonus') {
+      save(scoringForm, {action:'editEvent',eventId:rule.id,name:fields.get('name'),
+        points:Number(fields.get('points'))}, 'Evento aggiornato.');
+      return;
+    }
     save(scoringForm, {action:'setScoringRule',overrides,kind:rule.kind,id:rule.id,
       name:fields.get('name'),points:Number(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
   });
-  bind(editForm, 'editEvent', 'Evento aggiornato.');
   bind(assignForm, 'assignEvent', 'Assegnazione salvata.');
   byId('remove-event').addEventListener('click', () => {
-    if (!window.confirm('Rimuovere l’evento e i relativi punti da tutti i giocatori?')) return;
-    save(editForm, {action:'removeEvent',eventId:bonusEvent.value}, 'Evento rimosso.');
+    const rule = selectedRule();
+    if (!rule || !window.confirm('Eliminare «' + rule.name + '» e rimuoverne i punti dalla classifica?')) return;
+    const body = rule.kind === 'bonus' ? {action:'removeEvent',eventId:rule.id} :
+      {action:'deleteScoringRule',kind:rule.kind,id:rule.id};
+    save(scoringForm, body, 'Evento eliminato.');
   });
   bind(byId('event-form'), 'createEvent', 'Evento creato.');
   bind(byId('player-form'), 'addPlayer', 'Giocatore aggiunto alla rosa.');

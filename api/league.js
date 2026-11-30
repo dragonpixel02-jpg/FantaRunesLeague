@@ -47,15 +47,22 @@ function legacyEvents(extra) {
 
 async function manage(req, res) {
   const {action} = req.body;
-  if (action === 'setScoringRule') {
+  if (action === 'setScoringRule' || action === 'deleteScoringRule') {
     const {kind, id, enabled, points: value} = req.body;
     const name = clean(req.body.name, 80);
-    if (!name || typeof id !== 'string' || typeof enabled !== 'boolean') {
+    if (typeof id !== 'string') {
       return json(res, 400, {error:'Regola non valida.'});
     }
     const top = kind === 'top' && Object.hasOwn(placementPoints, id);
     const event = kind === 'legacy' && (id === league.event.id || await redis('HEXISTS', eventsKey, id));
     if (!top && !event) return json(res, 404, {error:'Regola non trovata.'});
+    const deletedKey = 'deleted:' + kind + ':' + id;
+    if (action === 'deleteScoringRule') {
+      await redis('HSET', rulesKey, deletedKey, 'true');
+      return json(res, 200, {saved:true});
+    }
+    if (await redis('HEXISTS', rulesKey, deletedKey)) return json(res, 404, {error:'Evento eliminato.'});
+    if (!name || typeof enabled !== 'boolean') return json(res, 400, {error:'Regola non valida.'});
     if (top && (!Number.isInteger(value) || value < 0 || value > 10000)) {
       return json(res, 400, {error:'Inserisci un punteggio intero da 0 a 10.000.'});
     }
@@ -131,7 +138,8 @@ async function manage(req, res) {
   if (action !== 'placement') return json(res, 400, {error:'Operazione sconosciuta.'});
   const {id, placement, eventId = league.event.id} = req.body;
   const rules = await scoringRules();
-  if (rules['legacy:' + eventId]?.enabled === false ||
+  if (rules['deleted:legacy:' + eventId] || rules['deleted:top:' + placement] ||
+      rules['legacy:' + eventId]?.enabled === false ||
       (placement && rules['top:' + placement]?.enabled === false)) {
     return json(res, 400, {error:'Evento o piazzamento disattivato.'});
   }
@@ -161,9 +169,9 @@ export default async function handler(req, res) {
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
         redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules()
       ]) : [];
-      const legacy = legacyEvents(extraEvents).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
+      const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
       const events = legacy.filter(event => event.enabled);
-      const tops = Object.entries(placementPoints).map(([id,value]) =>
+      const tops = Object.entries(placementPoints).filter(([id]) => !rules['deleted:top:' + id]).map(([id,value]) =>
         ({id,name:'Top ' + id.slice(3),points:value,enabled:true,...rules['top:' + id]}));
       const activePoints = Object.fromEntries(tops.filter(top => top.enabled).map(({id,points}) => [id,points]));
       const placementLabels = Object.fromEntries(tops.map(({id,name}) => [id,name]));

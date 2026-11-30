@@ -19,3 +19,8 @@
 #scoring-overrides{flex-basis:100%;border:1px solid var(--line);border-radius:8px}
 #override-fields{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
 #override-fields input{width:7rem}
+
+#event-edit-fields{display:flex;flex-wrap:wrap;gap:12px;align-items:end;min-width:0}
+#event-edit-fields[hidden],.admin-form[hidden]{display:none}
+.danger{background:#572934;color:var(--ink);border-color:#b76172}
+.danger:hover{background:#753a47}
