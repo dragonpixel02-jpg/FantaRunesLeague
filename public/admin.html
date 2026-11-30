@@ -22,6 +22,18 @@
 <p role="status"></p>
 </form>
 </section>
+<section class="panel lower"><h2>Modifica Top ed eventi precedenti</h2>
+<p>I valori Top sono i predefiniti. Seleziona un evento per personalizzare il valore dei suoi piazzamenti. Un evento disattivato smette di contribuire alla classifica e puoi riattivarlo in qualsiasi momento.</p>
+<form id="scoring-form" class="admin-form">
+<label>Regola <select name="rule" required></select></label>
+<label>Nome <input name="name" maxlength="80" required></label>
+<label id="scoring-points">Punti <input name="points" type="number" min="0" max="10000" required></label>
+<fieldset id="scoring-overrides" hidden><legend>Punti per questo evento</legend><p>Lascia vuoto per usare il valore predefinito.</p><div id="override-fields"></div></fieldset>
+<label>Stato <select name="enabled"><option value="yes">Attivo</option><option value="no">Disattivato</option></select></label>
+<button class="button primary">Salva regola</button>
+<p role="status"></p>
+</form>
+</section>
 <section class="panel lower"><h2>Crea evento bonus</h2>
 <form id="event-form" class="admin-form">
 <label>Nome evento <input name="name" maxlength="80" required></label>

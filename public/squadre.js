@@ -30,7 +30,7 @@ async function start() {
       return card;
     }));
   if (state.user) byId('account').textContent = state.user.name;
-  const rules = Object.entries(state.placementPoints).map(([key, points]) => [key, 'Top ' + key.slice(3) + ' · ' + points + ' pt']);
+  const rules = Object.entries(state.placementPoints).map(([key, points]) => [key, state.placementLabels[key] + ' · ' + points + ' pt']);
   byId('rules').replaceChildren(...rules.map(([, title]) => {
     const row = document.createElement('li');
     row.textContent = title;
