@@ -129,7 +129,7 @@ async function start() {
     });
     byId('ranking').replaceChildren(list);
   }
-  for (const [id,score] of Object.entries(scores)) {
+  for (const [id,score] of Object.entries(status?.scores ?? scores)) {
     const player = players[Number(id)-1];
     if (!player) continue;
     const item = document.createElement('li');

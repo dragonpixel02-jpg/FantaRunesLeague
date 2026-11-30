@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     if (!profileResponse.ok) throw new Error('Discord profile');
     const profile = await profileResponse.json();
     if (!/^\d{17,20}$/.test(profile.id) || !profile.username) throw new Error('Discord identity');
-    const user = {id:profile.id, name:profile.global_name || profile.username};
+    const user = {id:profile.id, name:profile.global_name || profile.username, username:profile.username};
     return redirect(res, '/#squadra', [clearState, setCookie('fr_session', signSession(user), 604800)]);
   } catch {
     return redirect(res, '/?accesso=errore', [clearState]);
