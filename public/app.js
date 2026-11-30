@@ -1,0 +1,152 @@
+const byId = id => document.getElementById(id);
+const read = async url => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Dati non disponibili.');
+  return response.json();
+};
+
+async function start() {
+  const {event,players,scores} = await read('/league.json');
+  const access = new URLSearchParams(location.search).get('accesso');
+  const notice = byId('notice');
+  const status = await read('/api/league').catch(() => null);
+  const draftKey = 'fanta:draft:' + event.id;
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch {}
+  if (!Array.isArray(draft?.players) || draft.players.length > event.teamSize ||
+      new Set(draft.players).size !== draft.players.length ||
+      !draft.players.every(id => Number.isInteger(id) && players[id-1])) draft = null;
+  let selected = (status?.open === false ? status.team : (draft ?? status?.team))?.players ?? [];
+  let captain = (status?.open === false ? status.team : (draft ?? status?.team))?.captain ?? null;
+  const feedback = byId('feedback');
+  const save = byId('save');
+  let saving = false;
+  byId('edition').textContent = event.name;
+  if (access || !status) {
+    notice.hidden = false;
+    notice.textContent = access === 'configurazione' ? 'Il login Discord è in attesa di configurazione.' :
+      access ? 'Accesso Discord non riuscito. Riprova.' : 'Il servizio delle squadre è momentaneamente indisponibile.';
+  }
+  if (status?.user) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/api/auth?action=logout';
+    const button = document.createElement('button');
+    button.className = 'button';
+    button.textContent = 'Esci';
+    form.append(button);
+    byId('account').replaceChildren(document.createTextNode(status.user.name + ' '), form);
+  }
+
+  function refresh() {
+    const query = byId('search').value.trim().toLocaleLowerCase('it');
+    const list = byId('players');
+    list.replaceChildren();
+    players.forEach(([name,nickname], index) => {
+      if (!(name + ' ' + nickname).toLocaleLowerCase('it').includes(query)) return;
+      const id = index + 1;
+      const active = selected.includes(id);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'player';
+      button.setAttribute('aria-pressed', active);
+      button.disabled = saving || status?.open === false;
+      const label = document.createElement('span');
+      label.textContent = name;
+      if (nickname) {
+        const small = document.createElement('small');
+        small.textContent = nickname;
+        label.append(small);
+      }
+      const mark = document.createElement('b');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = active ? '✓' : '+';
+      button.append(label, mark);
+      button.addEventListener('click', () => {
+        if (active) {
+          selected = selected.filter(player => player !== id);
+          if (captain === id) captain = null;
+        } else if (selected.length >= event.teamSize) {
+          feedback.textContent = 'Rimuovi un giocatore per fare spazio.';
+          return;
+        } else selected = [...selected,id];
+        const position = Array.from(list.children).indexOf(button);
+        updateDraft();
+        list.children[position]?.focus();
+      });
+      list.append(button);
+    });
+    if (!list.childElementCount) list.textContent = 'Nessun giocatore trovato.';
+    byId('count').textContent = selected.length + ' / ' + event.teamSize + ' giocatori';
+    byId('selection').replaceChildren(...selected.map(id => {
+      const row = document.createElement('li');
+      row.textContent = players[id-1][1] || players[id-1][0];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Capitano';
+      button.disabled = saving || status?.open === false;
+      button.setAttribute('aria-pressed', captain === id);
+      button.setAttribute('aria-label', 'Capitano: ' + (players[id-1][1] || players[id-1][0]));
+      button.onclick = () => { captain = id; updateDraft(); byId('selection').children[selected.indexOf(id)]?.querySelector('button').focus(); };
+      row.append(button);
+      return row;
+    }));
+    save.disabled = saving || status?.open === false || selected.length !== event.teamSize || !captain;
+    save.textContent = saving ? 'Salvataggio…' : status?.user ? 'Salva formazione' : 'Accedi e salva';
+  }
+  function updateDraft() {
+    try { sessionStorage.setItem(draftKey, JSON.stringify({players:selected,captain})); } catch {}
+    feedback.textContent = '';
+    refresh();
+  }
+  byId('search').addEventListener('input',refresh);
+  byId('deadline').textContent = status?.open === false ? 'Iscrizioni chiuse' : event.closesAt ?
+    'Chiusura: ' + new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Rome'}).format(new Date(event.closesAt)) : 'Iscrizioni aperte';
+  save.onclick = async () => {
+    if (!status?.user) {
+      if (status?.auth === false) { feedback.textContent = 'Il login Discord è in attesa di configurazione.'; return; }
+      location.assign('/api/auth');
+      return;
+    }
+    saving = true;
+    feedback.textContent = '';
+    refresh();
+    try {
+      const response = await fetch('/api/league',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({players:selected,captain})});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Salvataggio non riuscito.');
+      try { sessionStorage.removeItem(draftKey); } catch {}
+      feedback.textContent = 'Formazione salvata.';
+    } catch (error) { feedback.textContent = error.message; }
+    finally { saving = false; refresh(); }
+  };
+  if (status?.ranking.length) {
+    const list = document.createElement('ol');
+    status.ranking.forEach(row => {
+      const item = document.createElement('li');
+      item.textContent = row.name + ' · ' + row.points + ' pt';
+      list.append(item);
+    });
+    byId('ranking').replaceChildren(list);
+  }
+  for (const [id,score] of Object.entries(scores)) {
+    const player = players[Number(id)-1];
+    if (!player) continue;
+    const item = document.createElement('li');
+    item.textContent = (player[1] || player[0]) + ' · ' + score + ' pt';
+    byId('player-points').append(item);
+  }
+  byId('scores').hidden = !byId('player-points').children.length;
+  for (const rule of ['Accedi con Discord.', 'Scegli ' + event.teamSize + ' giocatori diversi e nomina un capitano.',
+    'Salva la formazione prima della chiusura delle iscrizioni.',
+    'Somma i punti dei giocatori. I punti del capitano valgono ×' + event.captainMultiplier + '.']) {
+    const item = document.createElement('li');
+    item.textContent = rule;
+    byId('rules').append(item);
+  }
+  refresh();
+}
+start().catch(() => {
+  byId('notice').hidden = false;
+  byId('notice').textContent = 'Impossibile caricare la lega. Ricarica la pagina.';
+});

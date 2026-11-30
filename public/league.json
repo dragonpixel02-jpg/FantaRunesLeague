@@ -1,0 +1,13 @@
+{
+  "event": {"id":"lega-1","name":"Prima edizione","teamSize":3,"captainMultiplier":2,"closesAt":null},
+  "players":[
+    ["G. Zorzi","DIABLOZ"], ["E. Falco","KAI HAWKMOON"], ["A. Miraglia","TIGER"],
+    ["M. Mikulski",""], ["L. Bartolini","LOLLOASHE"], ["G. Sensi","PEPPE"],
+    ["S. Ravelli",""], ["G. Benincasa",""], ["D. Cattin","EL MAMBO"],
+    ["N. Magnoni","NIKE"], ["G. Arinci","TAKOLANDIO"], ["N. Fortini","COLOSUSS"],
+    ["D. Ferraro","MASTERSHIEN"], ["E. Merlin","MARSHALLEAF"], ["L. Rocchetti","LORYROCKER"],
+    ["N. Zane","JEIIZY"], ["Simone Negri","TURIE SIMONE"], ["Matteo Bruno","NEWROF"],
+    ["A. Balconi","BALCO"]
+  ],
+  "scores": {}
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fanta Riftbound</title>
+<meta name="description" content="Scegli la tua formazione e segui la classifica del Fanta Riftbound.">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="#eventi">FANTA <b>RIFTBOUND</b></a><div class="links"><a href="#eventi">Eventi</a><a href="#punteggi">Punteggi</a><a href="#guida">Guida</a></div><div id="account"><a class="button discord" href="/api/auth">Accedi con Discord</a></div></nav></header>
+<main class="wrap">
+<section class="hero" id="eventi">
+<div class="hero-copy"><p class="eyebrow" id="edition">PRIMA EDIZIONE</p><h1>La tua squadra.<br><em>Il tuo Rift.</em></h1><p>Scegli i tuoi giocatori, nomina il capitano e scala la classifica del Fanta Riftbound.</p><a class="button primary" href="#squadra">Crea la squadra</a></div>
+<div class="art" aria-hidden="true"><div class="card side left"></div><div class="card side right"></div><div class="card central"><div class="gem"></div></div></div>
+</section>
+<p id="notice" role="status" hidden></p>
+<section class="draft" id="squadra">
+<div><p class="eyebrow">LA ROSA</p><h2>Giocatori</h2><label class="sr" for="search">Cerca giocatore o nickname</label><input id="search" type="search" placeholder="Cerca giocatore o nickname"><div id="players" class="players"></div></div>
+<aside class="panel"><p class="eyebrow">FORMAZIONE</p><h2>La mia squadra</h2><p id="count"></p><ol id="selection"></ol><p id="deadline"></p><button id="save" class="button primary" type="button" disabled>Salva formazione</button><p id="feedback" role="status"></p></aside>
+</section>
+<section id="punteggi" class="panel lower"><p class="eyebrow">PUNTEGGI</p><h2>Classifica</h2><div id="ranking">In attesa dei risultati della prima edizione.</div><details id="scores" hidden><summary>Punti dei giocatori</summary><ul id="player-points"></ul></details></section>
+<section id="guida" class="panel lower"><p class="eyebrow">REGOLAMENTO</p><h2>Come funziona</h2><ol id="rules"></ol></section>
+</main><footer class="wrap">Fanta Riftbound · Progetto fan indipendente da Riot Games.</footer>
+</body></html>
