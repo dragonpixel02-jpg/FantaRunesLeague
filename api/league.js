@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { authReady, json, origin, redis, session, storageReady } from '../lib/server.js';
 import { league, isOpen, validTeam, points, placementPoints } from '../lib/league.js';
 
@@ -5,6 +6,8 @@ const teamsKey = 'fanta:teams:' + league.event.id;
 const legacyResultsKey = 'fanta:placements:' + league.event.id;
 const eventsKey = 'fanta:events:' + league.event.id;
 const resultsKey = 'fanta:event-placements:' + league.event.id;
+const bonusKey = 'fanta:bonuses:{' + league.event.id + '}';
+const bonusPlayersKey = bonusKey + ':players';
 const rosterKey = 'fanta:roster:{' + league.event.id + '}';
 
 function asMap(value) {
@@ -33,13 +36,48 @@ function clean(value, maxLength) {
 
 async function manage(req, res) {
   const {action} = req.body;
-  if (action === 'createEvent') {
+  if (action === 'createEvent' || action === 'editEvent') {
     const name = clean(req.body.name, 80);
-    if (!name) return json(res, 400, {error:'Inserisci un nome per il nuovo evento.'});
-    const id = 'event-' + Buffer.from(name.normalize('NFKC').toLowerCase()).toString('base64url');
-    const created = await redis('HSETNX', eventsKey, id, name);
-    if (!created) return json(res, 409, {error:'Esiste già un evento con questo nome.'});
-    return json(res, 201, {saved:true,id});
+    const value = req.body.points;
+    if (!name || !Number.isInteger(value) || value < 0 || value > 10000) {
+      return json(res, 400, {error:'Inserisci un nome e un punteggio intero da 0 a 10.000.'});
+    }
+    const record = JSON.stringify({name,points:value});
+    if (action === 'createEvent') {
+      const id = randomUUID();
+      await redis('HSET', bonusKey, id, record);
+      return json(res, 201, {saved:true,id});
+    }
+    const id = req.body.eventId;
+    if (typeof id !== 'string') return json(res, 400, {error:'Evento non valido.'});
+    const updated = await redis('EVAL', `
+      if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return 0 end
+      redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+      return 1
+    `, 1, bonusKey, id, record);
+    return updated ? json(res, 200, {saved:true}) : json(res, 404, {error:'Evento non trovato.'});
+  }
+  if (action === 'removeEvent' || action === 'assignEvent') {
+    const {eventId, id, assigned} = req.body;
+    if (typeof eventId !== 'string') return json(res, 400, {error:'Evento non valido.'});
+    if (action === 'removeEvent') {
+      await redis('EVAL', `
+        redis.call('DEL', KEYS[2])
+        return redis.call('HDEL', KEYS[1], ARGV[1])
+      `, 2, bonusKey, bonusPlayersKey + ':' + eventId, eventId);
+      return json(res, 200, {saved:true});
+    }
+    const players = await roster();
+    if (!Number.isInteger(id) || id < 1 || id > players.length || typeof assigned !== 'boolean') {
+      return json(res, 400, {error:'Giocatore o assegnazione non valida.'});
+    }
+    const changed = await redis('EVAL', `
+      if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return 0 end
+      if ARGV[3] == '1' then redis.call('SADD', KEYS[2], ARGV[2])
+      else redis.call('SREM', KEYS[2], ARGV[2]) end
+      return 1
+    `, 2, bonusKey, bonusPlayersKey + ':' + eventId, eventId, id, assigned ? 1 : 0);
+    return changed ? json(res, 200, {saved:true}) : json(res, 404, {error:'Evento non trovato.'});
   }
   if (action === 'addPlayer') {
     const name = clean(req.body.name, 80);
@@ -81,9 +119,9 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [players = league.players, all, original, extraEvents, results] = storage ? await Promise.all([
+      const [players = league.players, all, original, extraEvents, results, bonusRecords] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey)
       ]) : [];
       const events = [{id:league.event.id,name:league.event.name},
         ...Object.entries(asMap(extraEvents)).map(([id,name]) => ({id,name}))];
@@ -101,6 +139,12 @@ export default async function handler(req, res) {
           else scores[id] = (scores[id] ?? 0) + placementPoints[placement];
         }
       }
+      const bonuses = await Promise.all(Object.entries(asMap(bonusRecords)).map(async ([id,record]) => ({
+        id, ...JSON.parse(record), players:(await redis('SMEMBERS', bonusPlayersKey + ':' + id) ?? []).map(Number)
+      })));
+      for (const bonus of bonuses) {
+        for (const id of bonus.players) scores[id] = (scores[id] ?? 0) + bonus.points;
+      }
       const teams = Object.values(asMap(all)).map(value => JSON.parse(value))
         .filter(team => validTeam(team, players.length));
       const ranking = teams.map(team => ({
@@ -108,7 +152,7 @@ export default async function handler(req, res) {
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name} : null, team:own ? {players:own.players,captain:own.captain} : null,
-        ranking, open:isOpen(), storage, auth:authReady(), admin, events, players, byEvent, scores, placementPoints});
+        ranking, open:isOpen(), storage, auth:authReady(), admin, events, bonuses, players, byEvent, scores, placementPoints});
     }
     if (req.method !== 'POST') return json(res, 405, {});
     if (!user) return json(res, 401, {error:'Accedi con Discord.'});

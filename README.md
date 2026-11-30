@@ -30,3 +30,5 @@ sostituisce il precedente per quello stesso evento. I punti degli eventi si somm
 e il moltiplicatore del capitano si applica al totale.
 Gli amministratori già autenticati devono uscire e rientrare una volta per
 aggiornare la sessione con lo username Discord.
+
+Gli eventi bonus assegnano un numero di punti personalizzato a ogni giocatore selezionato. Cambiare il valore aggiorna tutte le assegnazioni esistenti. Rimuovere il bonus elimina i punti corrispondenti. I piazzamenti già registrati restano validi.

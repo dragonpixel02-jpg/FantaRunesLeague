@@ -22,12 +22,33 @@
 <p role="status"></p>
 </form>
 </section>
-<section class="panel lower"><h2>Crea evento</h2>
+<section class="panel lower"><h2>Crea evento bonus</h2>
 <form id="event-form" class="admin-form">
 <label>Nome evento <input name="name" maxlength="80" required></label>
+<label>Punti <input name="points" type="number" min="0" max="10000" required></label>
 <button class="button primary">Crea evento</button>
 <p role="status"></p>
 </form>
+</section>
+<section class="panel lower"><h2>Gestisci eventi bonus</h2>
+<p id="no-bonuses">Crea un evento per assegnarlo ai giocatori.</p>
+<p id="bonus-feedback" role="status"></p>
+<div id="bonus-controls" hidden>
+<form id="bonus-edit" class="admin-form">
+<label>Evento <select name="eventId" required></select></label>
+<label>Nome <input name="name" maxlength="80" required></label>
+<label>Punti <input name="points" type="number" min="0" max="10000" required></label>
+<button class="button primary">Salva modifiche</button>
+<button type="button" class="button" id="remove-event">Rimuovi evento</button>
+<p role="status"></p>
+</form>
+<form id="bonus-assign" class="admin-form">
+<label>Giocatore <select name="id" required></select></label>
+<label><span>Assegnazione</span><select name="assigned"><option value="yes">Assegnato</option><option value="no">Non assegnato</option></select></label>
+<button class="button primary">Salva assegnazione</button>
+<p role="status"></p>
+</form>
+</div>
 </section>
 <section class="panel lower"><h2>Aggiungi giocatore</h2>
 <form id="player-form" class="admin-form">

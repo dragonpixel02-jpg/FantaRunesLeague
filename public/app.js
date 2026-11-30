@@ -30,9 +30,9 @@ async function start() {
   }
   byId('admin-link').hidden = !status?.admin;
   const events = byId('scoring-events');
-  for (const event of status?.events ?? []) {
+  for (const event of [...(status?.events ?? []), ...(status?.bonuses ?? [])]) {
     const item = document.createElement('li');
-    item.textContent = event.name;
+    item.textContent = event.name + (event.points === undefined ? '' : ' · ' + event.points + ' pt');
     events.append(item);
   }
   if (status?.user) {
