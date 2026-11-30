@@ -13,17 +13,8 @@
 <p id="access" role="status">Controllo accesso…</p>
 <div id="controls" hidden>
 <h1 class="page-title">Admin</h1>
-<section class="panel lower"><h2>Assegna piazzamenti</h2>
-<form id="placement-form" class="admin-form">
-<label>Evento <select name="eventId" required></select></label>
-<label>Giocatore <select name="id" required></select></label>
-<label>Piazzamento <select name="placement"></select></label>
-<button class="button primary">Salva piazzamento</button>
-<p role="status"></p>
-</form>
-</section>
 <section class="panel lower"><h2>Modifica eventi</h2>
-<p>Seleziona un evento o un Top per modificarne i punti.</p>
+<p>Seleziona un evento per modificarne i punti o assegnarlo a un giocatore.</p>
 <form id="scoring-form" class="admin-form">
 <label>Evento <select name="rule" required></select></label>
 <div id="event-edit-fields">
@@ -37,8 +28,9 @@
 <p role="status"></p>
 </form>
 <form id="bonus-assign" class="admin-form" hidden>
+<label id="legacy-result" hidden>Risultato <select name="placement"></select></label>
 <label>Giocatore <select name="id" required></select></label>
-<label><span>Assegnazione</span><select name="assigned"><option value="yes">Assegnato</option><option value="no">Non assegnato</option></select></label>
+<label id="direct-assignment"><span>Assegnazione</span><select name="assigned"><option value="yes">Assegnato</option><option value="no">Non assegnato</option></select></label>
 <button class="button primary">Salva assegnazione</button>
 <p role="status"></p>
 </form>

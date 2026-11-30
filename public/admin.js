@@ -1,8 +1,4 @@
 const byId = id => document.getElementById(id);
-const placementForm = byId('placement-form');
-const eventField = placementForm.elements.namedItem('eventId');
-const playerField = placementForm.elements.namedItem('id');
-const placementField = placementForm.elements.namedItem('placement');
 const forms = [...document.querySelectorAll('.admin-form')];
 const assignForm = byId('bonus-assign');
 const bonusPlayer = assignForm.elements.namedItem('id');
@@ -25,13 +21,21 @@ function selectedRule() {
 
 function showBonusAssignment() {
   const rule = selectedRule();
-  assignForm.elements.namedItem('assigned').value = rule?.players?.includes(Number(bonusPlayer.value)) ? 'yes' : 'no';
+  const assigned = assignForm.elements.namedItem('assigned');
+  const placement = assignForm.elements.namedItem('placement');
+  byId('legacy-result').hidden = rule?.kind !== 'legacy';
+  byId('direct-assignment').hidden = rule?.kind === 'legacy';
+  if (rule?.kind === 'legacy') {
+    placement.replaceChildren(new Option('Nessun risultato', ''), ...Object.entries(state.placementPoints).map(([id,points]) =>
+      new Option(state.placementLabels[id] + ' · ' + (rule.overrides?.[id] ?? points) + ' pt', id)));
+    placement.value = state.byEvent[rule.id]?.[bonusPlayer.value] ?? '';
+  } else assigned.value = rule?.players?.includes(Number(bonusPlayer.value)) ? 'yes' : 'no';
 }
 
 function showScoringRule() {
   const rule = selectedRule();
   byId('event-edit-fields').hidden = !rule;
-  assignForm.hidden = rule?.kind !== 'bonus';
+  assignForm.hidden = !rule || rule.enabled === false;
   if (!rule) return;
   scoringForm.elements.namedItem('name').value = rule.name;
   const points = scoringForm.elements.namedItem('points');
@@ -66,22 +70,8 @@ async function request(options) {
   return data;
 }
 
-function showPlacement() {
-  placementField.value = state.byEvent[eventField.value]?.[playerField.value] ?? '';
-}
-
 function render(selectedKey = scoringField.value) {
-  const selectedEvent = eventField.value;
   const selectedBonusPlayer = bonusPlayer.value;
-  const selectedPlayer = playerField.value;
-  eventField.replaceChildren(...state.events.map(({id,name}) => new Option(name,id)));
-  playerField.replaceChildren(...state.players.map(([name,nickname], index) =>
-    new Option(nickname ? name + ' · ' + nickname : name, index + 1)));
-  if (state.events.some(event => event.id === selectedEvent)) eventField.value = selectedEvent;
-  if (selectedPlayer) playerField.value = selectedPlayer;
-  placementField.replaceChildren(new Option('Nessun piazzamento', ''),
-    ...Object.entries(state.placementPoints).map(([key,points]) => new Option(state.placementLabels[key] + ' · ' + (state.scoringRules.legacy.find(event => event.id === eventField.value)?.overrides?.[key] ?? points) + ' pt',key)));
-  showPlacement();
   const options = state.players.map(([name,nickname], index) =>
     new Option(nickname ? name + ' · ' + nickname : name, index + 1));
   bonusPlayer.replaceChildren(...options);
@@ -92,7 +82,6 @@ function render(selectedKey = scoringField.value) {
   if (!rules.length) scoringField.append(new Option('Nessun evento', ''));
   if (rules.some(rule => rule.key === selectedKey)) scoringField.value = selectedKey;
   showScoringRule();
-  placementForm.querySelector('button').disabled = !state.events.length;
 }
 
 async function save(form, body, success) {
@@ -110,8 +99,7 @@ async function save(form, body, success) {
     feedback.textContent = error.message;
   } finally {
     controls.forEach(control => { control.disabled = false; });
-    placementForm.querySelector('button').disabled = !state.events.length;
-  }
+    }
 }
 
 function bind(form, action, success) {
@@ -120,10 +108,6 @@ function bind(form, action, success) {
     const fields = Object.fromEntries(new FormData(form));
     if ('id' in fields) fields.id = Number(fields.id);
     if ('points' in fields) fields.points = Number(fields.points);
-    if (action === 'assignEvent') {
-      fields.eventId = selectedRule().id;
-      fields.assigned = fields.assigned === 'yes';
-    }
     save(form, {action,...fields}, success);
   });
 }
@@ -146,9 +130,6 @@ async function start() {
   access.hidden = true;
   byId('admin-link').hidden = false;
   byId('controls').hidden = false;
-  eventField.addEventListener('change', () => render());
-  playerField.addEventListener('change', showPlacement);
-  bind(placementForm, 'placement', 'Piazzamento salvato.');
   bonusPlayer.addEventListener('change', showBonusAssignment);
   scoringField.addEventListener('change', showScoringRule);
   scoringForm.addEventListener('submit', event => {
@@ -166,7 +147,16 @@ async function start() {
     save(scoringForm, {action:'setScoringRule',overrides,kind:rule.kind,id:rule.id,
       name:fields.get('name'),points:Number(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
   });
-  bind(assignForm, 'assignEvent', 'Assegnazione salvata.');
+  assignForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const rule = selectedRule();
+    if (!rule || rule.enabled === false) return;
+    const fields = new FormData(assignForm);
+    const id = Number(fields.get('id'));
+    const action = {legacy:'placement',top:'assignTop',bonus:'assignEvent'}[rule.kind];
+    save(assignForm, {action,eventId:rule.id,id,placement:fields.get('placement'),
+      assigned:fields.get('assigned') === 'yes'}, 'Assegnazione salvata.');
+  });
   byId('remove-event').addEventListener('click', () => {
     const rule = selectedRule();
     if (!rule || !window.confirm('Eliminare «' + rule.name + '» e rimuoverne i punti dalla classifica?')) return;

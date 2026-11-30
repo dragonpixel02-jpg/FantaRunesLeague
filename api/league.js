@@ -6,6 +6,7 @@ const teamsKey = 'fanta:teams:' + league.event.id;
 const legacyResultsKey = 'fanta:placements:' + league.event.id;
 const eventsKey = 'fanta:events:' + league.event.id;
 const resultsKey = 'fanta:event-placements:' + league.event.id;
+const topAssignmentsKey = 'fanta:top-assignments:' + league.event.id;
 const rulesKey = 'fanta:scoring-rules:' + league.event.id;
 const bonusKey = 'fanta:bonuses:{' + league.event.id + '}';
 const bonusPlayersKey = bonusKey + ':players';
@@ -119,6 +120,18 @@ async function manage(req, res) {
     `, 2, bonusKey, bonusPlayersKey + ':' + eventId, eventId, id, assigned ? 1 : 0);
     return changed ? json(res, 200, {saved:true}) : json(res, 404, {error:'Evento non trovato.'});
   }
+  if (action === 'assignTop') {
+    const {eventId, id, assigned} = req.body;
+    const players = await roster();
+    const rules = await scoringRules();
+    if (typeof eventId !== 'string' || !Object.hasOwn(placementPoints, eventId) ||
+        rules['deleted:top:' + eventId] || rules['top:' + eventId]?.enabled === false ||
+        !Number.isInteger(id) || id < 1 || id > players.length || typeof assigned !== 'boolean') {
+      return json(res, 400, {error:'Evento, giocatore o assegnazione non valida.'});
+    }
+    await redis('HSET', topAssignmentsKey, eventId + ':' + id, assigned ? '1' : '0');
+    return json(res, 200, {saved:true});
+  }
   if (action === 'addPlayer') {
     const name = clean(req.body.name, 80);
     const nickname = clean(req.body.nickname, 60);
@@ -165,9 +178,9 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [players = league.players, all, original, extraEvents, results, bonusRecords, rules = {}] = storage ? await Promise.all([
+      const [players = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules()
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey)
       ]) : [];
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
       const events = legacy.filter(event => event.enabled);
@@ -181,14 +194,32 @@ export default async function handler(req, res) {
         const [eventId, id] = field.split(':');
         if (Object.hasOwn(byEvent, eventId)) byEvent[eventId][id] = placement;
       }
+      const direct = asMap(directTops);
       const scores = {...league.scores};
+      const topPlayers = Object.fromEntries(tops.map(({id}) => [id, new Set()]));
+      for (const [id, placement] of Object.entries(asMap(original))) {
+        if (Object.hasOwn(topPlayers, placement)) topPlayers[placement].add(Number(id));
+      }
       for (const [eventId, placements] of Object.entries(byEvent)) {
         for (const [id, placement] of Object.entries(placements)) {
           if (!Object.hasOwn(activePoints, placement)) continue;
           const value = rules['legacy:' + eventId]?.overrides?.[placement] ?? activePoints[placement];
-          if (eventId === league.event.id) scores[id] = value;
+          if (eventId === league.event.id && !Object.hasOwn(direct, placement + ':' + id)) scores[id] = value;
+          else if (eventId === league.event.id) continue;
           else scores[id] = (scores[id] ?? 0) + value;
         }
+      }
+      for (const [key, assigned] of Object.entries(direct)) {
+        const [top,id] = key.split(':');
+        if (!Object.hasOwn(topPlayers, top)) continue;
+        if (String(assigned) === '1') {
+          topPlayers[top].add(Number(id));
+          if (Object.hasOwn(activePoints, top)) {
+            const originalValue = byEvent[league.event.id]?.[id] === top
+              ? rules['legacy:' + league.event.id]?.overrides?.[top] : undefined;
+            scores[id] = (scores[id] ?? 0) + (originalValue ?? activePoints[top]);
+          }
+        } else topPlayers[top].delete(Number(id));
       }
       const bonuses = await Promise.all(Object.entries(asMap(bonusRecords)).map(async ([id,record]) => ({
         id, ...JSON.parse(record), players:(await redis('SMEMBERS', bonusPlayersKey + ':' + id) ?? []).map(Number)
@@ -203,7 +234,7 @@ export default async function handler(req, res) {
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name} : null, team:own ? {players:own.players,captain:own.captain} : null,
-        ranking, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name}) => ({id,name})), bonuses, players, byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops,legacy} : undefined});
+        ranking, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name}) => ({id,name})), bonuses, players, byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
     if (!user) return json(res, 401, {error:'Accedi con Discord.'});
