@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punteggi · Fanta Riftbound</title>
+<link rel="icon" type="image/webp" href="/logo.webp">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/punteggi.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="/"><img class="brand-logo" src="/logo.webp" width="36" height="36" alt=""><span>FANTA <b>RIFTBOUND</b></span></a><div class="links"><a href="/">Eventi</a><a href="/squadre.html">Squadre</a><a href="/punteggi.html" aria-current="page">Punteggi</a><a href="/#guida">Guida</a><a id="admin-link" href="/admin.html" hidden>Admin</a></div><div id="account"><a class="button discord" href="/api/auth">Accedi con Discord</a></div></nav></header>
+<main class="wrap event-scores">
+<section class="scores-heading">
+<h1 class="page-title">Punti degli eventi</h1>
+<p>Ogni scheda mostra i punti che l’evento assegna al giocatore.</p>
+<a class="button" href="/#punteggi">Vedi la classifica</a>
+</section>
+<p id="status" role="status">Caricamento…</p>
+<ul id="event-cards" class="event-cards" aria-label="Punti per evento"></ul>
+</main>
+<footer class="wrap">Fanta Riftbound</footer>
+</body>
+</html>
