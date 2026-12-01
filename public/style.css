@@ -140,3 +140,8 @@
 .event-score-featured p{color:var(--gold)}
 .event-score-featured .event-score-gem{border-color:#ffe0a2;background:linear-gradient(135deg,#fff1bf,#ad6c32);box-shadow:0 0 16px #ffc97750}
 @media(max-width:500px){.event-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.event-score-card{min-height:148px}}
+
+#team-count{color:var(--muted);margin:0 0 16px}
+#team-count[hidden],#teams:empty{display:none}
+.team-position{flex:none;color:var(--gold);font-weight:800;font-variant-numeric:tabular-nums}
+.team-lineup-heading h3{flex:1}

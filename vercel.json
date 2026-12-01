@@ -1,1 +1,11 @@
-{"framework":null,"outputDirectory":"public"}
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/squadre.html",
+      "destination": "/classifica.html",
+      "permanent": true
+    }
+  ]
+}
