@@ -1,3 +1,4 @@
+import {discordIdentity} from './discord-identity.js';
 const byId = id => document.getElementById(id);
 const format = new Intl.NumberFormat('it-IT');
 
@@ -25,7 +26,7 @@ async function start() {
   if (!response.ok) throw new Error('Punti degli eventi non disponibili.');
   const state = await response.json();
   byId('admin-link').hidden = !state.admin;
-  if (state.user) byId('account').textContent = state.user.name;
+  if (state.user) byId('account').replaceChildren(discordIdentity(state.user));
   const tops = Object.entries(state.placementPoints).map(([id, points]) =>
     eventCard(state.placementLabels[id], points, id === 'top1'));
   const bonuses = state.bonuses.map(({name,points}) => eventCard(name, points, false));

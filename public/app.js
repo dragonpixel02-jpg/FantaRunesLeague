@@ -1,3 +1,4 @@
+import {discordIdentity} from './discord-identity.js';
 import {formationCard, playerName, teamLabel} from './formation-card.js';
 import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
@@ -47,7 +48,7 @@ async function start() {
     button.className = 'button';
     button.textContent = 'Esci';
     form.append(button);
-    byId('account').replaceChildren(document.createTextNode(status.user.name + ' '), form);
+    byId('account').replaceChildren(discordIdentity(status.user), form);
   }
 
   const photoIds = new Set(status?.photoIds ?? []);

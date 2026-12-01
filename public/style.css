@@ -178,3 +178,8 @@
 .roster-group h3{margin:0 0 10px;font-size:1.15rem;color:var(--ink);overflow-wrap:anywhere}
 .roster-group h3 .player-team{color:var(--gold)}
 @media(max-width:520px){#players .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.discord-identity{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;min-width:0;overflow-wrap:anywhere}
+.discord-picture{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:#272f59;color:#e3e5ff;font-size:.86rem;font-weight:800}
+.discord-picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#account form{margin-left:4px}

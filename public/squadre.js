@@ -1,3 +1,4 @@
+import {discordIdentity} from './discord-identity.js';
 import {formationCard} from './formation-card.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
@@ -23,7 +24,7 @@ async function start() {
       const heading = document.createElement('header');
       heading.className = 'team-lineup-heading';
       const title = document.createElement('h3');
-      title.textContent = team.name;
+      title.append(discordIdentity(team));
       const total = document.createElement('strong');
       total.className = 'team-total';
       total.textContent = team.points + ' pt';
@@ -44,7 +45,7 @@ async function start() {
       card.append(heading, members);
       return card;
     }));
-  if (state.user) byId('account').textContent = state.user.name;
+  if (state.user) byId('account').replaceChildren(discordIdentity(state.user));
 
 }
 start().catch(error => { byId('status').textContent = error.message; });

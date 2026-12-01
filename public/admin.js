@@ -1,3 +1,4 @@
+import {discordIdentity} from './discord-identity.js';
 const byId = id => document.getElementById(id);
 const photoForm = byId('photo-form');
 const photoPlayer = photoForm.elements.namedItem('id');
@@ -155,6 +156,7 @@ function bind(form, action, success) {
 async function start() {
   const access = byId('access');
   state = await request();
+  if (state.user) byId('account').replaceChildren(discordIdentity(state.user));
   if (!state.admin) {
     access.textContent = state.user ? 'Accesso riservato agli amministratori.' : 'Accedi con Discord per continuare. ';
     if (!state.user) {

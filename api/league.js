@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { authReady, json, origin, redis, session, storageReady } from '../lib/server.js';
 import { league, isOpen, validTeam, points, placementPoints, photosKey } from '../lib/league.js';
 
+import { avatarsKey, discordAvatar } from '../lib/discord-avatar.js';
+
 const teamsKey = 'fanta:teams:' + league.event.id;
 const legacyResultsKey = 'fanta:placements:' + league.event.id;
 const eventsKey = 'fanta:events:' + league.event.id;
@@ -239,9 +241,9 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords] = storage ? await Promise.all([
+      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords, avatarRecords] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey), redis('HGETALL', avatarsKey)
       ]) : [];
       const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => [id, JSON.parse(value)]));
       const overrides = asMap(profiles);
@@ -293,11 +295,12 @@ export default async function handler(req, res) {
       }
       const teams = Object.values(asMap(all)).map(value => JSON.parse(value))
         .filter(team => validTeam(team, players.length));
+      const avatars = asMap(avatarRecords);
       const ranking = teams.map(team => ({
-        name:team.name, players:team.players, captain:team.captain, points:points(team, scores)
+        name:team.name, avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       const own = teams.find(team => team.owner === user?.id);
-      return json(res, 200, {user:user ? {name:user.name} : null, team:own ? {players:own.players,captain:own.captain} : null,
+      return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain} : null,
         ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,overrides}) => ({id,name,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});

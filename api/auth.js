@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { authReady, cookie, origin, redirect, setCookie, signSession, json } from '../lib/server.js';
+import { authReady, cookie, origin, redirect, setCookie, signSession, json, redis, storageReady } from '../lib/server.js';
+
+import { avatarsKey } from '../lib/discord-avatar.js';
 
 export default async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
@@ -38,7 +40,15 @@ export default async function handler(req, res) {
     if (!profileResponse.ok) throw new Error('Discord profile');
     const profile = await profileResponse.json();
     if (!/^\d{17,20}$/.test(profile.id) || !profile.username) throw new Error('Discord identity');
-    const user = {id:profile.id, name:profile.global_name || profile.username, username:profile.username};
+    const user = {id:profile.id, name:profile.global_name || profile.username, username:profile.username, avatar:profile.avatar ?? null};
+    if (storageReady()) {
+      try {
+        if (user.avatar) await redis('HSET', avatarsKey, user.id, user.avatar);
+        else await redis('HDEL', avatarsKey, user.id);
+      } catch {
+        // The signed session still carries the avatar if Redis is temporarily unavailable.
+      }
+    }
     return redirect(res, '/#squadra', [clearState, setCookie('fr_session', signSession(user), 604800)]);
   } catch {
     return redirect(res, '/?accesso=errore', [clearState]);
