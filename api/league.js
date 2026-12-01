@@ -368,8 +368,8 @@ export default async function handler(req, res) {
     const team = req.body;
     if (!validTeam(team, players.length)) return json(res, 400, {error:'Scegli tre giocatori diversi e un capitano.'});
     if (!isOpen()) return json(res, 409, {error:'Le iscrizioni sono chiuse.'});
-    if (team.teamName !== undefined && (typeof team.teamName !== 'string' || team.teamName.trim().length > 40)) {
-      return json(res, 400, {error:'Il nome squadra può contenere al massimo 40 caratteri.'});
+    if (team.teamName !== undefined && (typeof team.teamName !== 'string' || team.teamName.trim().length > 30)) {
+      return json(res, 400, {error:'Il nome squadra può contenere al massimo 30 caratteri.'});
     }
     await redis('HSET', teamsKey, user.id, JSON.stringify({owner:user.id,name:user.name,
       teamName:team.teamName?.trim() ?? '',players:team.players,captain:team.captain}));
