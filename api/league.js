@@ -58,6 +58,11 @@ function legacyEvents(extra) {
 
 async function manage(req, res) {
   const {action} = req.body;
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+  if (['setScoringRule','createEvent','editEvent'].includes(action) &&
+      (description.length > 500 || (req.body.description !== undefined && typeof req.body.description !== 'string'))) {
+    return json(res, 400, {error:'La descrizione può contenere al massimo 500 caratteri.'});
+  }
   if (action === 'setScoringRule' || action === 'deleteScoringRule') {
     const {kind, id, enabled, points: value} = req.body;
     const name = clean(req.body.name, 80);
@@ -84,7 +89,7 @@ async function manage(req, res) {
       return json(res, 400, {error:'Controlla i punti dei piazzamenti per questo evento.'});
     }
     await redis('HSET', rulesKey, kind + ':' + id,
-      JSON.stringify(top ? {name,enabled,points:value} : {name,enabled,overrides}));
+      JSON.stringify(top ? {name,description,enabled,points:value} : {name,description,enabled,overrides}));
     return json(res, 200, {saved:true});
   }
   if (action === 'createEvent' || action === 'editEvent') {
@@ -93,7 +98,7 @@ async function manage(req, res) {
     if (!name || !Number.isInteger(value) || value < 0 || value > 10000) {
       return json(res, 400, {error:'Inserisci un nome e un punteggio intero da 0 a 10.000.'});
     }
-    const record = JSON.stringify({name,points:value});
+    const record = JSON.stringify({name,description,points:value});
     if (action === 'createEvent') {
       const id = randomUUID();
       await redis('HSET', bonusKey, id, record);
@@ -299,8 +304,9 @@ export default async function handler(req, res) {
         ({id,name:'Top ' + id.slice(3),points:value,enabled:true,...rules['top:' + id]}));
       const activePoints = Object.fromEntries(tops.filter(top => top.enabled).map(({id,points}) => [id,points]));
       const placementLabels = Object.fromEntries(tops.map(({id,name}) => [id,name]));
-      const eventInfo = events.map(({id,name,overrides}) => ({id,name,overrides}));
-      if (view === 'scores') return cache({events:eventInfo, placementPoints:activePoints, placementLabels,
+      const eventInfo = events.map(({id,name,description,overrides}) => ({id,name,description,overrides}));
+      const placementDescriptions = Object.fromEntries(tops.map(({id,description}) => [id,description ?? '']));
+      if (view === 'scores') return cache({events:eventInfo, placementPoints:activePoints, placementLabels, placementDescriptions,
         bonuses:Object.values(asMap(bonusRecords)).map(value => JSON.parse(value))});
       const byEvent = Object.fromEntries(events.map(({id}) => [id, {}]));
       if (Object.hasOwn(byEvent, league.event.id)) byEvent[league.event.id] = asMap(original);
@@ -350,7 +356,7 @@ export default async function handler(req, res) {
       if (view === 'ranking') return cache({...publicRoster,ranking,scores});
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain} : null,
-        ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,overrides}) => ({id,name,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
+        ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,description,overrides}) => ({id,name,description,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
     if (!user) return json(res, 401, {error:'Accedi con Discord.'});

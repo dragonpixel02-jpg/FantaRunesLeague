@@ -187,3 +187,8 @@
 .player-team,.player-team a{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
 .team-logo{width:24px;height:24px;flex:none;border-radius:50%;object-fit:cover;background:var(--line)}
 .roster-group .team-logo{width:34px;height:34px}
+
+.admin-form .event-description-field{flex-basis:100%}
+.admin-form textarea{resize:vertical;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.6rem;font:inherit}
+.event-scores .event-description{color:var(--muted);font-size:.92rem;font-weight:400;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.event-scores section>.event-description{margin:0 0 16px}

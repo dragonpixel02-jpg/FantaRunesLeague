@@ -20,6 +20,7 @@
 <label>Evento <select name="rule" required></select></label>
 <div id="event-edit-fields">
 <label>Nome <input name="name" maxlength="80" required></label>
+<label class="event-description-field">Descrizione (facoltativa) <textarea name="description" rows="3" maxlength="500"></textarea></label>
 <label id="scoring-points">Punti <input name="points" type="number" min="0" max="10000" required></label>
 <fieldset id="scoring-overrides" hidden><legend>Punti per questo evento</legend><p>Lascia vuoto per usare il valore predefinito.</p><div id="override-fields"></div></fieldset>
 <label id="scoring-status">Stato <select name="enabled"><option value="yes">Attivo</option><option value="no">Disattivato</option></select></label>
@@ -39,6 +40,7 @@
 <section class="panel lower"><h2>Crea evento</h2>
 <form id="event-form" class="admin-form">
 <label>Nome evento <input name="name" maxlength="80" required></label>
+<label class="event-description-field">Descrizione (facoltativa) <textarea name="description" rows="3" maxlength="500"></textarea></label>
 <label>Punti <input name="points" type="number" min="0" max="10000" required></label>
 <button class="button primary">Crea evento</button>
 <p role="status"></p>

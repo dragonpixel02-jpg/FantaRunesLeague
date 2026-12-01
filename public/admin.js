@@ -47,6 +47,7 @@ function showScoringRule() {
   assignForm.hidden = !rule || rule.enabled === false;
   if (!rule) return;
   scoringForm.elements.namedItem('name').value = rule.name;
+  scoringForm.elements.namedItem('description').value = rule.description ?? '';
   const points = scoringForm.elements.namedItem('points');
   const legacy = rule.kind === 'legacy';
   byId('scoring-points').hidden = legacy;
@@ -223,12 +224,12 @@ async function start() {
     const overrides = Object.fromEntries([...fields].filter(([key,value]) =>
       key.startsWith('override:') && value !== '').map(([key,value]) => [key.slice(9),Number(value)]));
     if (rule.kind === 'bonus') {
-      save(scoringForm, {action:'editEvent',eventId:rule.id,name:fields.get('name'),
+      save(scoringForm, {action:'editEvent',eventId:rule.id,name:fields.get('name'),description:fields.get('description'),
         points:Number(fields.get('points'))}, 'Evento aggiornato.');
       return;
     }
     save(scoringForm, {action:'setScoringRule',overrides,kind:rule.kind,id:rule.id,
-      name:fields.get('name'),points:Number(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
+      name:fields.get('name'),description:fields.get('description'),points:Number(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
   });
   assignForm.addEventListener('submit', event => {
     event.preventDefault();
