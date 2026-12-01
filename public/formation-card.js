@@ -14,7 +14,13 @@ export function playerName(name, link) {
   return label;
 }
 
-export function formationCard([name, nickname, link], {id, hasPhoto, captain = false, points}) {
+export function teamLabel(team) {
+  const label = playerName(team.name, team.link);
+  label.className = 'player-team';
+  return label;
+}
+
+export function formationCard([name, nickname, link], {id, hasPhoto, captain = false, points, team}) {
   const card = document.createElement('li');
   card.className = 'formation-card';
   if (!name) card.classList.add('formation-empty');
@@ -44,6 +50,7 @@ export function formationCard([name, nickname, link], {id, hasPhoto, captain = f
     alias.textContent = nickname;
     identity.append(alias);
   }
+  if (team) identity.append(teamLabel(team));
   card.append(portrait, identity);
 
   if (captain) {

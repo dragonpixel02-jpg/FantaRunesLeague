@@ -10,6 +10,7 @@ const topAssignmentsKey = 'fanta:top-assignments:' + league.event.id;
 const rulesKey = 'fanta:scoring-rules:' + league.event.id;
 const bonusKey = 'fanta:bonuses:{' + league.event.id + '}';
 const bonusPlayersKey = bonusKey + ':players';
+const playerTeamsKey = 'fanta:player-teams:' + league.event.id;
 const profilesKey = 'fanta:player-profiles:' + league.event.id;
 const rosterKey = 'fanta:roster:{' + league.event.id + '}';
 
@@ -35,6 +36,12 @@ function canManage(user) {
 
 function clean(value, maxLength) {
   return typeof value === 'string' && value.trim().length <= maxLength ? value.trim() : '';
+}
+
+function externalLink(raw) {
+  if (!raw) return '';
+  const url = URL.canParse(raw) && new URL(raw);
+  return url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
 }
 
 async function scoringRules() {
@@ -152,6 +159,21 @@ async function manage(req, res) {
     await redis('HSET', photosKey, id, match[1] + ':' + bytes.toString('base64'));
     return json(res, 200, {saved:true});
   }
+  if (action === 'createPlayerTeam' || action === 'editPlayerTeam') {
+    const name = clean(req.body.name, 80);
+    const rawLink = clean(req.body.link, 2048);
+    const link = externalLink(rawLink);
+    if (!name || (req.body.link && !rawLink) || link === null) {
+      return json(res, 400, {error:'Inserisci un nome e, se presente, un link completo http o https.'});
+    }
+    const creating = action === 'createPlayerTeam';
+    const id = creating ? randomUUID() : req.body.id;
+    if (typeof id !== 'string' || (!creating && !await redis('HEXISTS', playerTeamsKey, id))) {
+      return json(res, 404, {error:'Team non trovato.'});
+    }
+    await redis('HSET', playerTeamsKey, id, JSON.stringify({name,link}));
+    return json(res, creating ? 201 : 200, {saved:true,id});
+  }
   if (action === 'editPlayer') {
     const {id} = req.body;
     const name = clean(req.body.name, 80);
@@ -162,15 +184,13 @@ async function manage(req, res) {
         (req.body.nickname && !nickname) || (req.body.link && !rawLink)) {
       return json(res, 400, {error:'Controlla giocatore, nome, nickname e link.'});
     }
-    let link = '';
-    if (rawLink) {
-      const url = URL.canParse(rawLink) && new URL(rawLink);
-      if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
-        return json(res, 400, {error:'Inserisci un link completo che inizi con https:// o http://.'});
-      }
-      link = url.href;
+    const link = externalLink(rawLink);
+    if (link === null) return json(res, 400, {error:'Inserisci un link completo che inizi con https:// o http://.'});
+    const teamId = req.body.teamId ?? '';
+    if (typeof teamId !== 'string' || (teamId && !await redis('HEXISTS', playerTeamsKey, teamId))) {
+      return json(res, 400, {error:'Seleziona un team valido.'});
     }
-    await redis('HSET', profilesKey, id, JSON.stringify([name,nickname,link]));
+    await redis('HSET', profilesKey, id, JSON.stringify([name,nickname,link,teamId]));
     return json(res, 200, {saved:true});
   }
   if (action === 'addPlayer') {
@@ -219,10 +239,11 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles] = storage ? await Promise.all([
+      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey)
       ]) : [];
+      const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => [id, JSON.parse(value)]));
       const overrides = asMap(profiles);
       const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
@@ -277,7 +298,7 @@ export default async function handler(req, res) {
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name} : null, team:own ? {players:own.players,captain:own.captain} : null,
-        ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,overrides}) => ({id,name,overrides})), bonuses, players, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
+        ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,overrides}) => ({id,name,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
     if (!user) return json(res, 401, {error:'Accedi con Discord.'});

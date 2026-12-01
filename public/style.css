@@ -164,3 +164,10 @@
 #players .player-tile:hover{border-color:#9df6e8}
 #players .player-tile:has(.player[aria-pressed=true]):hover{border-color:var(--gold)}
 .player-name-link{color:inherit;text-decoration:underline;text-underline-offset:.18em}
+
+#players .draft-identity .player-team,.formation-card .draft-identity .player-team{
+  color:var(--gold);font-size:.77rem;font-weight:650;margin-top:3px
+}
+.roster-filters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.home .roster-filters #search{flex:1 1 200px;width:100%;margin:0}
+.roster-filters select{max-width:100%;color:var(--ink);background:#151a25;border:1px solid var(--line);border-radius:9px;padding:8px;font:inherit}

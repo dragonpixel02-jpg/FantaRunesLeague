@@ -52,12 +52,22 @@
 <p role="status"></p>
 </form>
 </section>
+<section class="panel lower"><h2>Team della rosa</h2>
+<form id="player-team-form" class="admin-form">
+<label>Team <select name="teamId"></select></label>
+<label>Nome team <input name="name" maxlength="80" required></label>
+<label>Link team <input name="link" type="url" maxlength="2048" placeholder="https://"></label>
+<button class="button primary">Crea team</button>
+<p role="status"></p>
+</form>
+</section>
 <section class="panel lower"><h2>Modifica giocatore</h2>
 <form id="edit-player-form" class="admin-form">
 <label>Giocatore <select name="id" required></select></label>
 <label>Nome <input name="name" maxlength="80" required></label>
 <label>Nickname <input name="nickname" maxlength="60"></label>
 <label>Link sul nome <input name="link" type="url" maxlength="2048" placeholder="https://"></label>
+<label>Team <select name="teamId"></select></label>
 <button class="button primary">Salva modifiche</button>
 <p role="status"></p>
 </form>

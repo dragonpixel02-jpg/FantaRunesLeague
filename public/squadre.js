@@ -37,7 +37,7 @@ async function start() {
       for (const id of team.players) {
         const captain = id === team.captain;
         members.append(formationCard(state.players[id - 1], {
-          id, captain, hasPhoto:state.photoIds?.includes(id),
+          id, captain, team:state.playerTeams?.[state.players[id - 1][3]], hasPhoto:state.photoIds?.includes(id),
           points:(state.scores[id] ?? 0) * (captain ? state.captainMultiplier : 1)
         }));
       }

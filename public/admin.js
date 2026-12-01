@@ -3,6 +3,9 @@ const photoForm = byId('photo-form');
 const photoPlayer = photoForm.elements.namedItem('id');
 const editPlayerForm = byId('edit-player-form');
 const editPlayer = editPlayerForm.elements.namedItem('id');
+const teamForm = byId('player-team-form');
+const teamEditor = teamForm.elements.namedItem('teamId');
+const playerTeam = editPlayerForm.elements.namedItem('teamId');
 const forms = [...document.querySelectorAll('.admin-form')];
 const assignForm = byId('bonus-assign');
 const bonusPlayer = assignForm.elements.namedItem('id');
@@ -75,10 +78,17 @@ async function request(options) {
 }
 
 function showPlayer() {
-  const [name = '', nickname = '', link = ''] = state.players[Number(editPlayer.value) - 1] ?? [];
-  for (const [field,value] of Object.entries({name,nickname,link})) {
+  const [name = '', nickname = '', link = '', teamId = ''] = state.players[Number(editPlayer.value) - 1] ?? [];
+  for (const [field,value] of Object.entries({name,nickname,link,teamId})) {
     editPlayerForm.elements.namedItem(field).value = value;
   }
+}
+
+function showTeam() {
+  const team = state.playerTeams[teamEditor.value];
+  teamForm.elements.namedItem('name').value = team?.name ?? '';
+  teamForm.elements.namedItem('link').value = team?.link ?? '';
+  teamForm.querySelector('button').textContent = team ? 'Salva team' : 'Crea team';
 }
 
 function render(selectedKey = scoringField.value) {
@@ -93,6 +103,13 @@ function render(selectedKey = scoringField.value) {
   const selectedEditor = editPlayer.value;
   editPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
   if (selectedEditor) editPlayer.value = selectedEditor;
+  const selectedTeam = teamEditor.value;
+  const teams = Object.entries(state.playerTeams).sort(([,a],[,b]) => a.name.localeCompare(b.name, 'it'));
+  const teamOptions = () => teams.map(([id,team]) => new Option(team.name,id));
+  teamEditor.replaceChildren(new Option('Nuovo team',''), ...teamOptions());
+  playerTeam.replaceChildren(new Option('Nessun team',''), ...teamOptions());
+  teamEditor.value = selectedTeam;
+  showTeam();
   showPlayer();
   const rules = scoringRules();
   scoringField.replaceChildren(...rules.map(rule => new Option(
@@ -111,6 +128,10 @@ async function save(form, body, success) {
     const result = await request({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     state = await request();
     if (body.action === 'createEvent' || body.action === 'addPlayer') form.reset();
+    if (body.action === 'createPlayerTeam') {
+      teamEditor.append(new Option('', result.id));
+      teamEditor.value = result.id;
+    }
     render(body.action === 'createEvent' ? 'bonus:' + result.id : undefined);
     if (body.action === 'setPhoto') photoForm.elements.namedItem('photo').value = '';
     feedback.textContent = success;
@@ -218,6 +239,12 @@ async function start() {
     } finally {
       button.disabled = false;
     }
+  });
+  teamEditor.addEventListener('change', showTeam);
+  teamForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const {teamId,name,link} = Object.fromEntries(new FormData(teamForm));
+    save(teamForm, {action:teamId ? 'editPlayerTeam' : 'createPlayerTeam',id:teamId,name,link}, 'Team salvato.');
   });
   editPlayer.addEventListener('change', showPlayer);
   bind(editPlayerForm, 'editPlayer', 'Giocatore aggiornato.');

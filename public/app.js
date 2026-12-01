@@ -1,4 +1,4 @@
-import {formationCard, playerName} from './formation-card.js';
+import {formationCard, playerName, teamLabel} from './formation-card.js';
 import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
@@ -23,6 +23,12 @@ async function start() {
   let closed = status?.open === false || Date.now() >= closesAt;
   let selected = (closed ? status?.team : (draft ?? status?.team))?.players ?? [];
   let captain = (closed ? status?.team : (draft ?? status?.team))?.captain ?? null;
+  const teamFilter = byId('team-filter');
+  const teams = Object.entries(status?.playerTeams ?? {}).sort(([,a],[,b]) => a.name.localeCompare(b.name, 'it'));
+  if (teams.length) {
+    teamFilter.append(...teams.map(([id,team]) => new Option(team.name,id)));
+    teamFilter.hidden = false;
+  }
   const feedback = byId('feedback');
   const save = byId('save');
   let saving = false;
@@ -48,8 +54,10 @@ async function start() {
     const query = byId('search').value.trim().toLocaleLowerCase('it');
     const list = byId('players');
     list.replaceChildren();
-    players.forEach(([name,nickname,link], index) => {
-      if (!(name + ' ' + nickname).toLocaleLowerCase('it').includes(query)) return;
+    players.forEach(([name,nickname,link,teamId], index) => {
+      if (teamFilter.value && teamFilter.value !== teamId) return;
+      const team = status?.playerTeams?.[teamId];
+      if (!(name + ' ' + nickname + ' ' + (team?.name ?? '')).toLocaleLowerCase('it').includes(query)) return;
       const id = index + 1;
       const active = selected.includes(id);
       const button = document.createElement('button');
@@ -85,6 +93,7 @@ async function start() {
         alias.textContent = nickname;
         identity.append(alias);
       }
+      if (team) identity.append(teamLabel(team));
       const tile = document.createElement('div');
       tile.className = 'player-tile';
       tile.append(button, identity);
@@ -109,7 +118,7 @@ async function start() {
     byId('selection').replaceChildren(...Array.from({length:event.teamSize}, (_, index) => {
       const id = selected[index];
       const row = formationCard(players[id-1] ?? [], {
-        id, hasPhoto:status?.photoIds?.includes(id), captain:Boolean(id && captain === id)
+        id, team:status?.playerTeams?.[players[id-1]?.[3]], hasPhoto:status?.photoIds?.includes(id), captain:Boolean(id && captain === id)
       });
       if (!id || captain === id) return row;
       const button = document.createElement('button');
@@ -137,6 +146,7 @@ async function start() {
     refresh();
   }
   byId('search').addEventListener('input',refresh);
+  teamFilter.addEventListener('change',refresh);
   const deadlineLabel = Number.isFinite(closesAt)
     ? 'Chiusura: ' + new Intl.DateTimeFormat('it-IT',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Rome'}).format(closesAt)
     : 'Iscrizioni aperte';
