@@ -60,21 +60,36 @@ async function start() {
       button.className = 'player';
       button.setAttribute('aria-pressed', active);
       button.disabled = saving || status?.open === false;
-      const label = document.createElement('span');
-      label.textContent = name;
-      if (nickname) {
-        const small = document.createElement('small');
-        small.textContent = nickname;
-        label.append(small);
+      const portrait = document.createElement('span');
+      portrait.className = 'draft-portrait';
+      const initials = document.createElement('span');
+      initials.className = 'draft-initials';
+      initials.setAttribute('aria-hidden', 'true');
+      initials.textContent = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('it');
+      portrait.append(initials);
+      if (status?.photoIds?.includes(id)) {
+        const image = playerPhoto(id);
+        image.width = 224;
+        image.height = 224;
+        image.addEventListener('error', () => image.remove(), {once:true});
+        portrait.append(image);
       }
-      const mark = document.createElement('b');
+      const mark = document.createElement('span');
+      mark.className = 'draft-mark';
       mark.setAttribute('aria-hidden', 'true');
       mark.textContent = active ? '✓' : '+';
+      portrait.append(mark);
       const identity = document.createElement('span');
-      identity.className = 'player-identity';
-      if (status?.photoIds?.includes(id)) identity.append(playerPhoto(id));
+      identity.className = 'draft-identity';
+      const label = document.createElement('strong');
+      label.textContent = name;
       identity.append(label);
-      button.append(identity, mark);
+      if (nickname) {
+        const alias = document.createElement('small');
+        alias.textContent = nickname;
+        identity.append(alias);
+      }
+      button.append(portrait, identity);
       button.addEventListener('click', () => {
         if (active) {
           selected = selected.filter(player => player !== id);
