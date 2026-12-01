@@ -7,6 +7,7 @@ const editPlayer = editPlayerForm.elements.namedItem('id');
 const teamForm = byId('player-team-form');
 const teamEditor = teamForm.elements.namedItem('teamId');
 const playerTeam = editPlayerForm.elements.namedItem('teamId');
+const teamLogoForm = byId('team-logo-form');
 const forms = [...document.querySelectorAll('.admin-form')];
 const assignForm = byId('bonus-assign');
 const bonusPlayer = assignForm.elements.namedItem('id');
@@ -89,6 +90,8 @@ function showTeam() {
   const team = state.playerTeams[teamEditor.value];
   teamForm.elements.namedItem('name').value = team?.name ?? '';
   teamForm.elements.namedItem('link').value = team?.link ?? '';
+  teamLogoForm.hidden = !team;
+  teamLogoForm.elements.namedItem('photo').value = '';
   teamForm.querySelector('button').textContent = team ? 'Salva team' : 'Crea team';
 }
 
@@ -134,7 +137,7 @@ async function save(form, body, success) {
       teamEditor.value = result.id;
     }
     render(body.action === 'createEvent' ? 'bonus:' + result.id : undefined);
-    if (body.action === 'setPhoto') photoForm.elements.namedItem('photo').value = '';
+    if (body.action === 'setPhoto' || body.action === 'setTeamLogo') form.elements.namedItem('photo').value = '';
     feedback.textContent = success;
   } catch (error) {
     feedback.textContent = error.message;
@@ -150,6 +153,44 @@ function bind(form, action, success) {
     if ('id' in fields) fields.id = Number(fields.id);
     if ('points' in fields) fields.points = Number(fields.points);
     save(form, {action,...fields}, success);
+  });
+}
+
+function bindPhoto(form, action, targetId, success) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = form.elements.namedItem('photo');
+    const file = input.files[0];
+    const feedback = form.querySelector('[role=status]');
+    if (!file || !['image/jpeg','image/png'].includes(file.type)) {
+      feedback.textContent = 'Scegli un file JPEG o PNG.';
+      return;
+    }
+    const id = targetId();
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      let photo = canvas.toDataURL(file.type, 0.88);
+      if (photo.length > 349500) {
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(canvas.width * 0.65));
+        small.height = Math.max(1, Math.round(canvas.height * 0.65));
+        small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+        photo = small.toDataURL(file.type, 0.88);
+      }
+      await save(form, {action,id,photo}, success);
+    } catch {
+      feedback.textContent = 'Impossibile leggere la foto. Prova con un altro file.';
+    } finally {
+      button.disabled = false;
+    }
   });
 }
 
@@ -207,41 +248,8 @@ async function start() {
     save(scoringForm, body, 'Evento eliminato.');
   });
   bind(byId('event-form'), 'createEvent', 'Evento creato.');
-  photoForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const input = photoForm.elements.namedItem('photo');
-    const file = input.files[0];
-    const feedback = photoForm.querySelector('[role=status]');
-    if (!file || !['image/jpeg','image/png'].includes(file.type)) {
-      feedback.textContent = 'Scegli un file JPEG o PNG.';
-      return;
-    }
-    const id = Number(photoPlayer.value);
-    const button = photoForm.querySelector('button');
-    button.disabled = true;
-    try {
-      const bitmap = await createImageBitmap(file);
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      let photo = canvas.toDataURL(file.type, 0.88);
-      if (photo.length > 349500) {
-        const small = document.createElement('canvas');
-        small.width = Math.max(1, Math.round(canvas.width * 0.65));
-        small.height = Math.max(1, Math.round(canvas.height * 0.65));
-        small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
-        photo = small.toDataURL(file.type, 0.88);
-      }
-      await save(photoForm, {action:'setPhoto',id,photo}, 'Foto salvata.');
-    } catch {
-      feedback.textContent = 'Impossibile leggere la foto. Prova con un altro file.';
-    } finally {
-      button.disabled = false;
-    }
-  });
+  bindPhoto(photoForm, 'setPhoto', () => Number(photoPlayer.value), 'Foto salvata.');
+  bindPhoto(teamLogoForm, 'setTeamLogo', () => teamEditor.value, 'Logo salvato.');
   teamEditor.addEventListener('change', showTeam);
   teamForm.addEventListener('submit', event => {
     event.preventDefault();

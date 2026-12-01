@@ -17,6 +17,18 @@ export function playerName(name, link) {
 export function teamLabel(team) {
   const label = playerName(team.name, team.link);
   label.className = 'player-team';
+  if (team.logo) {
+    const logo = document.createElement('img');
+    logo.className = 'team-logo';
+    logo.src = team.logo;
+    logo.alt = '';
+    logo.width = 24;
+    logo.height = 24;
+    logo.loading = 'lazy';
+    logo.referrerPolicy = 'no-referrer';
+    logo.addEventListener('error', () => logo.remove(), {once:true});
+    (label.querySelector('a') ?? label).prepend(logo);
+  }
   return label;
 }
 

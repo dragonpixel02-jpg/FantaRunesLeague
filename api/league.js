@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { authReady, json, origin, redis, session, storageReady } from '../lib/server.js';
-import { league, isOpen, validTeam, points, placementPoints, photosKey } from '../lib/league.js';
+import { league, isOpen, validTeam, points, placementPoints, photosKey, teamLogosKey } from '../lib/league.js';
 
 import { avatarsKey, discordAvatar } from '../lib/discord-avatar.js';
 
@@ -142,13 +142,16 @@ async function manage(req, res) {
     await redis('HSET', topAssignmentsKey, eventId + ':' + id, assigned ? '1' : '0');
     return json(res, 200, {saved:true});
   }
-  if (action === 'setPhoto') {
+  if (action === 'setPhoto' || action === 'setTeamLogo') {
     const {id, photo} = req.body;
-    const players = await roster();
+    const teamLogo = action === 'setTeamLogo';
+    const validId = teamLogo
+      ? typeof id === 'string' && await redis('HEXISTS', playerTeamsKey, id)
+      : Number.isInteger(id) && id >= 1 && id <= (await roster()).length;
     const match = typeof photo === 'string' && photo.length <= 350000
       && /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo);
-    if (!Number.isInteger(id) || id < 1 || id > players.length || !match) {
-      return json(res, 400, {error:'Scegli un giocatore e una foto JPEG o PNG fino a 256 KB.'});
+    if (!validId || !match) {
+      return json(res, 400, {error:'Scegli un profilo e una foto JPEG o PNG fino a 256 KB.'});
     }
     const bytes = Buffer.from(match[2], 'base64');
     const png = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
@@ -158,7 +161,7 @@ async function manage(req, res) {
     if (bytes.length > 262144 || !(match[1] === 'png' ? png : jpeg)) {
       return json(res, 400, {error:'Il file deve essere una foto JPEG o PNG valida fino a 256 KB.'});
     }
-    await redis('HSET', photosKey, id, match[1] + ':' + bytes.toString('base64'));
+    await redis('HSET', teamLogo ? teamLogosKey : photosKey, id, match[1] + ':' + bytes.toString('base64'));
     return json(res, 200, {saved:true});
   }
   if (action === 'createPlayerTeam' || action === 'editPlayerTeam') {
@@ -241,11 +244,18 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords, avatarRecords] = storage ? await Promise.all([
+      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords, avatarRecords, teamLogoIds] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey), redis('HGETALL', avatarsKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey), redis('HGETALL', avatarsKey), redis('HKEYS', teamLogosKey)
       ]) : [];
-      const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => [id, JSON.parse(value)]));
+      const uploadedLogos = new Set(teamLogoIds ?? []);
+      const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => {
+        const team = JSON.parse(value);
+        const instagram = team.link?.toLowerCase().replace(/\/$/, '');
+        const officialLogo = instagram === 'https://www.instagram.com/thefoolstcg'
+          ? 'https://ugc.production.linktr.ee/0d261498-920d-4567-ab41-fefce2de7999_de8d9f2e-1.png?io=true&size=avatar-v3_0' : null;
+        return [id,{...team, logo:uploadedLogos.has(id) ? '/api/photo?team=' + encodeURIComponent(id) : officialLogo}];
+      }));
       const overrides = asMap(profiles);
       const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
