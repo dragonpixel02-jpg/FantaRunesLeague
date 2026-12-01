@@ -1,4 +1,4 @@
-import {formationCard} from './formation-card.js';
+import {formationCard, playerName} from './formation-card.js';
 import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
@@ -48,7 +48,7 @@ async function start() {
     const query = byId('search').value.trim().toLocaleLowerCase('it');
     const list = byId('players');
     list.replaceChildren();
-    players.forEach(([name,nickname], index) => {
+    players.forEach(([name,nickname,link], index) => {
       if (!(name + ' ' + nickname).toLocaleLowerCase('it').includes(query)) return;
       const id = index + 1;
       const active = selected.includes(id);
@@ -78,15 +78,18 @@ async function start() {
       portrait.append(mark);
       const identity = document.createElement('span');
       identity.className = 'draft-identity';
-      const label = document.createElement('strong');
-      label.textContent = name;
+      const label = playerName(name, link);
       identity.append(label);
       if (nickname) {
         const alias = document.createElement('small');
         alias.textContent = nickname;
         identity.append(alias);
       }
-      button.append(portrait, identity);
+      const tile = document.createElement('div');
+      tile.className = 'player-tile';
+      tile.append(button, identity);
+      button.setAttribute('aria-label', [name,nickname].filter(Boolean).join(' · '));
+      button.append(portrait);
       button.addEventListener('click', () => {
         if (active) {
           selected = selected.filter(player => player !== id);
@@ -95,11 +98,11 @@ async function start() {
           feedback.textContent = 'Rimuovi un giocatore per fare spazio.';
           return;
         } else selected = [...selected,id];
-        const position = Array.from(list.children).indexOf(button);
+        const position = Array.from(list.children).indexOf(tile);
         updateDraft();
-        list.children[position]?.focus();
+        list.children[position]?.querySelector('button').focus();
       });
-      list.append(button);
+      list.append(tile);
     });
     if (!list.childElementCount) list.textContent = 'Nessun giocatore trovato.';
     byId('count').textContent = selected.length + ' / ' + event.teamSize + ' giocatori';

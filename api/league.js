@@ -10,6 +10,7 @@ const topAssignmentsKey = 'fanta:top-assignments:' + league.event.id;
 const rulesKey = 'fanta:scoring-rules:' + league.event.id;
 const bonusKey = 'fanta:bonuses:{' + league.event.id + '}';
 const bonusPlayersKey = bonusKey + ':players';
+const profilesKey = 'fanta:player-profiles:' + league.event.id;
 const rosterKey = 'fanta:roster:{' + league.event.id + '}';
 
 function asMap(value) {
@@ -151,6 +152,27 @@ async function manage(req, res) {
     await redis('HSET', photosKey, id, match[1] + ':' + bytes.toString('base64'));
     return json(res, 200, {saved:true});
   }
+  if (action === 'editPlayer') {
+    const {id} = req.body;
+    const name = clean(req.body.name, 80);
+    const nickname = clean(req.body.nickname, 60);
+    const rawLink = clean(req.body.link, 2048);
+    const players = await roster();
+    if (!Number.isInteger(id) || id < 1 || id > players.length || !name ||
+        (req.body.nickname && !nickname) || (req.body.link && !rawLink)) {
+      return json(res, 400, {error:'Controlla giocatore, nome, nickname e link.'});
+    }
+    let link = '';
+    if (rawLink) {
+      const url = URL.canParse(rawLink) && new URL(rawLink);
+      if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+        return json(res, 400, {error:'Inserisci un link completo che inizi con https:// o http://.'});
+      }
+      link = url.href;
+    }
+    await redis('HSET', profilesKey, id, JSON.stringify([name,nickname,link]));
+    return json(res, 200, {saved:true});
+  }
   if (action === 'addPlayer') {
     const name = clean(req.body.name, 80);
     const nickname = clean(req.body.nickname, 60);
@@ -197,10 +219,12 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [players = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = []] = storage ? await Promise.all([
+      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey)
       ]) : [];
+      const overrides = asMap(profiles);
+      const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
       const events = legacy.filter(event => event.enabled);
       const tops = Object.entries(placementPoints).filter(([id]) => !rules['deleted:top:' + id]).map(([id,value]) =>

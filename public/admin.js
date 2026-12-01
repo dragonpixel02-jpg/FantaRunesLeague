@@ -1,6 +1,8 @@
 const byId = id => document.getElementById(id);
 const photoForm = byId('photo-form');
 const photoPlayer = photoForm.elements.namedItem('id');
+const editPlayerForm = byId('edit-player-form');
+const editPlayer = editPlayerForm.elements.namedItem('id');
 const forms = [...document.querySelectorAll('.admin-form')];
 const assignForm = byId('bonus-assign');
 const bonusPlayer = assignForm.elements.namedItem('id');
@@ -72,6 +74,13 @@ async function request(options) {
   return data;
 }
 
+function showPlayer() {
+  const [name = '', nickname = '', link = ''] = state.players[Number(editPlayer.value) - 1] ?? [];
+  for (const [field,value] of Object.entries({name,nickname,link})) {
+    editPlayerForm.elements.namedItem(field).value = value;
+  }
+}
+
 function render(selectedKey = scoringField.value) {
   const selectedBonusPlayer = bonusPlayer.value;
   const options = state.players.map(([name,nickname], index) =>
@@ -81,6 +90,10 @@ function render(selectedKey = scoringField.value) {
   const selectedPhotoPlayer = photoPlayer.value;
   photoPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
   if (selectedPhotoPlayer) photoPlayer.value = selectedPhotoPlayer;
+  const selectedEditor = editPlayer.value;
+  editPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
+  if (selectedEditor) editPlayer.value = selectedEditor;
+  showPlayer();
   const rules = scoringRules();
   scoringField.replaceChildren(...rules.map(rule => new Option(
     rule.name + (rule.enabled === false ? ' (disattivato)' : ''), rule.key)));
@@ -206,6 +219,8 @@ async function start() {
       button.disabled = false;
     }
   });
+  editPlayer.addEventListener('change', showPlayer);
+  bind(editPlayerForm, 'editPlayer', 'Giocatore aggiornato.');
   bind(byId('player-form'), 'addPlayer', 'Giocatore aggiunto alla rosa.');
 }
 

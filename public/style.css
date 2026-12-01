@@ -151,3 +151,16 @@
 .home-guide li{padding-left:4px}
 .home-guide li::marker{font-weight:750;color:var(--cyan)}
 @media(max-width:640px){.home-guide ol{grid-template-columns:1fr}}
+
+#players .player-tile{
+  min-width:0;padding:clamp(5px,.8vw,9px);border:1px solid #51968e;border-radius:15px;
+  background:linear-gradient(155deg,#275657,#183337 48%,#142129);
+  box-shadow:inset 0 0 0 2px #0f1e28,0 6px 16px #0004;
+}
+#players .player-tile:has(.player[aria-pressed=true]){
+  border-color:var(--gold);background:linear-gradient(155deg,#5d4c30,#2e312c 55%,#202426);
+}
+#players .player-tile .player{width:100%;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;transform:none}
+#players .player-tile:hover{border-color:#9df6e8}
+#players .player-tile:has(.player[aria-pressed=true]):hover{border-color:var(--gold)}
+.player-name-link{color:inherit;text-decoration:underline;text-underline-offset:.18em}

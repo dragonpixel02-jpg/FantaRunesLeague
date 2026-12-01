@@ -1,6 +1,20 @@
 import {playerPhoto} from './player-photo.js';
 
-export function formationCard([name, nickname], {id, hasPhoto, captain = false, points}) {
+export function playerName(name, link) {
+  const label = document.createElement('strong');
+  if (link) {
+    const anchor = document.createElement('a');
+    anchor.className = 'player-name-link';
+    anchor.href = link;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.textContent = name;
+    label.append(anchor);
+  } else label.textContent = name;
+  return label;
+}
+
+export function formationCard([name, nickname, link], {id, hasPhoto, captain = false, points}) {
   const card = document.createElement('li');
   card.className = 'formation-card';
   if (!name) card.classList.add('formation-empty');
@@ -23,8 +37,7 @@ export function formationCard([name, nickname], {id, hasPhoto, captain = false, 
 
   const identity = document.createElement('div');
   identity.className = 'draft-identity';
-  const label = document.createElement('strong');
-  label.textContent = name || 'Posto libero';
+  const label = playerName(name || 'Posto libero', link);
   identity.append(label);
   if (nickname) {
     const alias = document.createElement('small');
