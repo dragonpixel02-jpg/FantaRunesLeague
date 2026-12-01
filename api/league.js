@@ -258,7 +258,7 @@ export default async function handler(req, res) {
         ]) : [null,user.avatar];
         const team = own ? JSON.parse(own) : null;
         return json(res, 200, {user:{name:user.name,avatar:discordAvatar(user.id, avatar)},
-          team:team ? {players:team.players,captain:team.captain} : null,admin});
+          team:team ? {players:team.players,captain:team.captain,teamName:team.teamName ?? ''} : null,admin});
       }
       const publicView = ['roster','ranking','scores'].includes(view);
       const cache = value => {
@@ -351,11 +351,11 @@ export default async function handler(req, res) {
         .filter(team => validTeam(team, players.length));
       const avatars = asMap(avatarRecords);
       const ranking = teams.map(team => ({
-        name:team.name, avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
+        name:team.name, teamName:team.teamName ?? '', avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       if (view === 'ranking') return cache({...publicRoster,ranking,scores});
       const own = teams.find(team => team.owner === user?.id);
-      return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain} : null,
+      return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain,teamName:own.teamName ?? ''} : null,
         ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,description,overrides}) => ({id,name,description,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
@@ -368,7 +368,11 @@ export default async function handler(req, res) {
     const team = req.body;
     if (!validTeam(team, players.length)) return json(res, 400, {error:'Scegli tre giocatori diversi e un capitano.'});
     if (!isOpen()) return json(res, 409, {error:'Le iscrizioni sono chiuse.'});
-    await redis('HSET', teamsKey, user.id, JSON.stringify({owner:user.id,name:user.name,players:team.players,captain:team.captain}));
+    if (team.teamName !== undefined && (typeof team.teamName !== 'string' || team.teamName.trim().length > 40)) {
+      return json(res, 400, {error:'Il nome squadra può contenere al massimo 40 caratteri.'});
+    }
+    await redis('HSET', teamsKey, user.id, JSON.stringify({owner:user.id,name:user.name,
+      teamName:team.teamName?.trim() ?? '',players:team.players,captain:team.captain}));
     return json(res, 200, {saved:true});
   } catch {
     return json(res, 503, {error:'Archivio momentaneamente non disponibile. Riprova.'});

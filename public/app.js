@@ -26,8 +26,11 @@ async function start() {
       !draft.players.every(id => Number.isInteger(id) && players[id-1])) draft = null;
   const closesAt = event.closesAt ? Date.parse(event.closesAt) : NaN;
   let closed = status?.open === false || Date.now() >= closesAt;
-  let selected = (closed ? status?.team : (draft ?? status?.team))?.players ?? [];
-  let captain = (closed ? status?.team : (draft ?? status?.team))?.captain ?? null;
+  const formation = closed ? status?.team : (draft ?? status?.team);
+  let selected = formation?.players ?? [];
+  let captain = formation?.captain ?? null;
+  const teamName = byId('team-name');
+  teamName.value = typeof formation?.teamName === 'string' ? formation.teamName : status?.team?.teamName ?? '';
   const teamFilter = byId('team-filter');
   const teams = Object.entries(status?.playerTeams ?? {}).sort(([,a],[,b]) => a.name.localeCompare(b.name, 'it'));
   if (teams.length) {
@@ -166,14 +169,22 @@ async function start() {
       row.append(button);
       return row;
     }));
+    teamName.disabled = saving || closed;
     save.disabled = saving || closed || selected.length !== event.teamSize || !captain;
     save.textContent = saving ? 'Salvataggio…' : status?.user ? 'Salva formazione' : 'Accedi e salva';
   }
+  function formationPayload() {
+    return {players:selected,captain,teamName:teamName.value.trim()};
+  }
+  function persistDraft() {
+    try { sessionStorage.setItem(draftKey, JSON.stringify(formationPayload())); } catch {}
+  }
   function updateDraft() {
-    try { sessionStorage.setItem(draftKey, JSON.stringify({players:selected,captain})); } catch {}
+    persistDraft();
     feedback.textContent = '';
     refresh();
   }
+  teamName.addEventListener('input', persistDraft);
   byId('search').addEventListener('input',refresh);
   teamFilter.addEventListener('change',refresh);
   const deadlineLabel = Number.isFinite(closesAt)
@@ -210,7 +221,7 @@ async function start() {
     feedback.textContent = '';
     refresh();
     try {
-      const response = await fetch('/api/league',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({players:selected,captain})});
+      const response = await fetch('/api/league',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(formationPayload())});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Salvataggio non riuscito.');
       try { sessionStorage.removeItem(draftKey); } catch {}

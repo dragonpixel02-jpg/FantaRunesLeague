@@ -88,7 +88,10 @@ async function start() {
       const heading = document.createElement('header');
       heading.className = 'team-lineup-heading';
       const title = document.createElement('h3');
-      title.append(discordIdentity(team));
+      if (team.teamName) title.append(document.createTextNode(team.teamName));
+      const owner = discordIdentity(team);
+      if (team.teamName) owner.classList.add('team-owner');
+      title.append(owner);
       const total = document.createElement('strong');
       total.className = 'team-total';
       total.textContent = team.points + ' pt';

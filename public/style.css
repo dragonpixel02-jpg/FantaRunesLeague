@@ -209,3 +209,8 @@
 .player-rank-value{font-size:.875rem;white-space:nowrap}
 .player-rank-identity{display:grid;overflow-wrap:anywhere;line-height:1.25}
 .player-rank-identity small{color:var(--muted)}
+
+.team-name-field{display:grid;gap:4px;margin-bottom:12px;font-size:.88rem;font-weight:650}
+.team-name-field input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#151a25;color:var(--ink);font:inherit}
+.team-name-field input:disabled{opacity:.75}
+.team-owner{display:flex;margin-top:4px;color:var(--muted);font-size:.82rem;font-weight:500}
