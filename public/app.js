@@ -19,8 +19,10 @@ async function start() {
   if (!Array.isArray(draft?.players) || draft.players.length > event.teamSize ||
       new Set(draft.players).size !== draft.players.length ||
       !draft.players.every(id => Number.isInteger(id) && players[id-1])) draft = null;
-  let selected = (status?.open === false ? status.team : (draft ?? status?.team))?.players ?? [];
-  let captain = (status?.open === false ? status.team : (draft ?? status?.team))?.captain ?? null;
+  const closesAt = event.closesAt ? Date.parse(event.closesAt) : NaN;
+  let closed = status?.open === false || Date.now() >= closesAt;
+  let selected = (closed ? status?.team : (draft ?? status?.team))?.players ?? [];
+  let captain = (closed ? status?.team : (draft ?? status?.team))?.captain ?? null;
   const feedback = byId('feedback');
   const save = byId('save');
   let saving = false;
@@ -60,7 +62,7 @@ async function start() {
       button.type = 'button';
       button.className = 'player';
       button.setAttribute('aria-pressed', active);
-      button.disabled = saving || status?.open === false;
+      button.disabled = saving || closed;
       const portrait = document.createElement('span');
       portrait.className = 'draft-portrait';
       const initials = document.createElement('span');
@@ -116,7 +118,7 @@ async function start() {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Nomina capitano';
-      button.disabled = saving || status?.open === false;
+      button.disabled = saving || closed;
       button.setAttribute('aria-pressed', captain === id);
       button.setAttribute('aria-label', 'Capitano: ' + (players[id-1][1] || players[id-1][0]));
       button.onclick = () => {
@@ -129,7 +131,7 @@ async function start() {
       row.append(button);
       return row;
     }));
-    save.disabled = saving || status?.open === false || selected.length !== event.teamSize || !captain;
+    save.disabled = saving || closed || selected.length !== event.teamSize || !captain;
     save.textContent = saving ? 'Salvataggio…' : status?.user ? 'Salva formazione' : 'Accedi e salva';
   }
   function updateDraft() {
@@ -138,8 +140,30 @@ async function start() {
     refresh();
   }
   byId('search').addEventListener('input',refresh);
-  byId('deadline').textContent = status?.open === false ? 'Iscrizioni chiuse' : event.closesAt ?
-    'Chiusura: ' + new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Rome'}).format(new Date(event.closesAt)) : 'Iscrizioni aperte';
+  const deadlineLabel = Number.isFinite(closesAt)
+    ? 'Chiusura: ' + new Intl.DateTimeFormat('it-IT',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Rome'}).format(closesAt)
+    : 'Iscrizioni aperte';
+  byId('deadline').textContent = closed ? 'Iscrizioni chiuse' : deadlineLabel;
+  if (!closed && Number.isFinite(closesAt)) {
+    const countdown = byId('countdown');
+    countdown.hidden = false;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((closesAt - Date.now()) / 1000));
+      for (const [id,value] of [
+        ['days', Math.floor(remaining / 86400)], ['hours', Math.floor(remaining / 3600) % 24],
+        ['minutes', Math.floor(remaining / 60) % 60], ['seconds', remaining % 60]
+      ]) byId(id).textContent = String(value).padStart(2, '0');
+      if (!remaining) {
+        clearInterval(interval);
+        closed = true;
+        countdown.hidden = true;
+        byId('deadline').textContent = 'Iscrizioni chiuse';
+        refresh();
+      }
+    };
+    const interval = setInterval(tick, 1000);
+    tick();
+  }
   save.onclick = async () => {
     if (!status?.user) {
       if (status?.auth === false) { feedback.textContent = 'Il login Discord è in attesa di configurazione.'; return; }

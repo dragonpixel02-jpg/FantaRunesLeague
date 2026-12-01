@@ -95,3 +95,9 @@
 .team-lineup-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 12px;background:none;border:0}
 #teams .team-lineup-heading h3{margin:0}
 .team-total{flex:none;color:var(--gold);background:#ffce821a;border:1px solid #ffce8240;border-radius:8px;padding:4px 8px}
+
+.countdown{margin-top:16px;padding:10px;border:1px solid #ffce8240;border-radius:10px;background:#ffce820b}
+.countdown p{margin:0 0 6px;font-weight:750;color:var(--gold)}
+.countdown-digits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
+.countdown-digits span{border-radius:6px;padding:4px 0;background:#111720;color:var(--muted);font-size:.72rem}
+.countdown-digits strong{display:block;color:var(--ink);font-size:clamp(1.05rem,3vw,1.42rem);font-variant-numeric:tabular-nums}
