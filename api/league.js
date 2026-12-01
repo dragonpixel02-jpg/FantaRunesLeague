@@ -277,11 +277,12 @@ export default async function handler(req, res) {
         view !== 'scores' ? redis('HGETALL', topAssignmentsKey) : null,
         includeRanking ? redis('HGETALL', avatarsKey) : null
       ]) : [];
+      const popularRequest = storage && view === 'roster' ? redis('HGETALL', teamsKey) : null;
       const rosterRequest = storage && view !== 'scores' ? Promise.all([
         roster(), redis('HKEYS', photosKey), redis('HGETALL', profilesKey),
         redis('HGETALL', playerTeamsKey), redis('HKEYS', teamLogosKey)
       ]) : [];
-      const [rosterData, scoringData] = await Promise.all([rosterRequest, scoringRequest]);
+      const [rosterData, scoringData, popularTeams] = await Promise.all([rosterRequest, scoringRequest, popularRequest]);
       const [basePlayers = league.players, photoIds = [], profiles, playerTeamRecords, teamLogoIds] = rosterData;
       const uploadedLogos = new Set(teamLogoIds ?? []);
       const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => {
@@ -295,7 +296,18 @@ export default async function handler(req, res) {
       const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
       const publicRoster = {players, playerTeams, photoIds:(photoIds ?? []).map(Number),
         storage, auth:authReady(), open:isOpen(), captainMultiplier:league.event.captainMultiplier};
-      if (view === 'roster') return cache(publicRoster);
+      if (view === 'roster') {
+        const picks = new Map();
+        for (const raw of Object.values(asMap(popularTeams))) {
+          const team = JSON.parse(raw);
+          if (!validTeam(team, players.length)) continue;
+          for (const id of team.players) picks.set(id, (picks.get(id) ?? 0) + 1);
+        }
+        const popular = [...picks].sort(([a,countA],[b,countB]) =>
+          countB - countA || players[a - 1][0].localeCompare(players[b - 1][0], 'it')
+        ).slice(0,3).map(([id,count]) => ({id,count}));
+        return cache({...publicRoster,popular});
+      }
 
       const [all, original, extraEvents, results, bonusRecords, rules = {}, directTops, avatarRecords] = scoringData;
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));

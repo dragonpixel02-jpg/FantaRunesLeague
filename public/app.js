@@ -8,12 +8,34 @@ const read = async url => {
   return response.json();
 };
 
+function showPopular(roster) {
+  const list = byId('popular-players');
+  const message = byId('popular-empty');
+  const popular = roster?.popular ?? [];
+  if (!popular.length) {
+    message.textContent = roster?.storage ? 'Nessuna squadra iscritta.' : 'I dati delle formazioni non sono disponibili.';
+    return;
+  }
+  const photos = new Set(roster.photoIds);
+  list.replaceChildren(...popular.map(({id,count}) => {
+    const card = formationCard(roster.players[id - 1], {id,hasPhoto:photos.has(id)});
+    const picks = document.createElement('span');
+    picks.className = 'formation-points';
+    picks.textContent = count + (count === 1 ? ' scelta' : ' scelte');
+    card.append(picks);
+    return card;
+  }));
+  list.hidden = false;
+  message.hidden = true;
+}
+
 async function start() {
   const [config, roster, account] = await Promise.all([
     read('/league.json'), read('/api/league?view=roster').catch(() => null),
     read('/api/league?view=account').catch(() => null)
   ]);
   const {event,players:basePlayers} = config;
+  showPopular(roster);
   const access = new URLSearchParams(location.search).get('accesso');
   const notice = byId('notice');
   const status = roster ? {...roster,...account} : account;
