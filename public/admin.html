@@ -40,6 +40,14 @@
 <section class="panel lower"><h2>Crea evento</h2>
 <form id="event-form" class="admin-form">
 <label>Nome evento <input name="name" maxlength="80" required></label>
+<div class="event-emoji-picker" role="group" aria-label="Aggiungi emoji al nome evento">
+<button type="button" class="button" aria-label="Aggiungi trofeo">🏆</button>
+<button type="button" class="button" aria-label="Aggiungi fuoco">🔥</button>
+<button type="button" class="button" aria-label="Aggiungi stella">⭐</button>
+<button type="button" class="button" aria-label="Aggiungi fulmine">⚡</button>
+<button type="button" class="button" aria-label="Aggiungi bersaglio">🎯</button>
+<button type="button" class="button" aria-label="Aggiungi corona">👑</button>
+</div>
 <label class="event-description-field">Descrizione (facoltativa) <textarea name="description" rows="3" maxlength="500"></textarea></label>
 <label>Punti <input name="points" type="number" min="0" max="10000" required></label>
 <button class="button primary">Crea evento</button>

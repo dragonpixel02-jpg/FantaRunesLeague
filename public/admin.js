@@ -248,7 +248,20 @@ async function start() {
       {action:'deleteScoringRule',kind:rule.kind,id:rule.id};
     save(scoringForm, body, 'Evento eliminato.');
   });
-  bind(byId('event-form'), 'createEvent', 'Evento creato.');
+  const createEvent = byId('event-form');
+  const eventName = createEvent.elements.namedItem('name');
+  for (const button of createEvent.querySelectorAll('.event-emoji-picker button')) {
+    button.addEventListener('click', () => {
+      const start = eventName.selectionStart;
+      const end = eventName.selectionEnd;
+      const emoji = button.textContent;
+      if (eventName.value.length - (end - start) + emoji.length <= eventName.maxLength) {
+        eventName.setRangeText(emoji, start, end, 'end');
+      }
+      eventName.focus();
+    });
+  }
+  bind(createEvent, 'createEvent', 'Evento creato.');
   bindPhoto(photoForm, 'setPhoto', () => Number(photoPlayer.value), 'Foto salvata.');
   bindPhoto(teamLogoForm, 'setTeamLogo', () => teamEditor.value, 'Logo salvato.');
   teamEditor.addEventListener('change', showTeam);

@@ -246,3 +246,7 @@
   .hero-popular .formation-card:nth-child(3){transform:translate(-4%,6px) rotate(9deg)}
 }
 @media(prefers-reduced-motion:reduce){.hero-popular .formation-card{transition:none}}
+
+.event-emoji-picker{display:flex;flex-wrap:wrap;gap:4px}
+.event-emoji-picker .button{padding:.35rem .5rem;background:var(--bg);border-color:var(--line)}
+.event-emoji-picker .button:hover{border-color:var(--gold)}
