@@ -244,10 +244,40 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [basePlayers = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = [], profiles, playerTeamRecords, avatarRecords, teamLogoIds] = storage ? await Promise.all([
-        roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey), redis('HGETALL', profilesKey), redis('HGETALL', playerTeamsKey), redis('HGETALL', avatarsKey), redis('HKEYS', teamLogosKey)
+      const view = new URL(req.url ?? '/', 'http://localhost').searchParams.get('view');
+      if (view === 'account') {
+        if (!user) return json(res, 200, {user:null,team:null,admin:false});
+        const [own, avatar] = storage ? await Promise.all([
+          redis('HGET', teamsKey, user.id),
+          user.avatar === undefined ? redis('HGET', avatarsKey, user.id) : user.avatar
+        ]) : [null,user.avatar];
+        const team = own ? JSON.parse(own) : null;
+        return json(res, 200, {user:{name:user.name,avatar:discordAvatar(user.id, avatar)},
+          team:team ? {players:team.players,captain:team.captain} : null,admin});
+      }
+      const publicView = ['roster','ranking','scores'].includes(view);
+      const cache = value => {
+        if (!storage) return json(res, 200, value);
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=20');
+        return res.status(200).json(value);
+      };
+      const full = !publicView;
+      const includeRanking = full || view === 'ranking';
+      const scoringRequest = storage && view !== 'roster' ? Promise.all([
+        includeRanking ? redis('HGETALL', teamsKey) : null,
+        view !== 'scores' ? redis('HGETALL', legacyResultsKey) : null,
+        redis('HGETALL', eventsKey), view !== 'scores' ? redis('HGETALL', resultsKey) : null,
+        redis('HGETALL', bonusKey), scoringRules(),
+        view !== 'scores' ? redis('HGETALL', topAssignmentsKey) : null,
+        includeRanking ? redis('HGETALL', avatarsKey) : null
       ]) : [];
+      const rosterRequest = storage && view !== 'scores' ? Promise.all([
+        roster(), redis('HKEYS', photosKey), redis('HGETALL', profilesKey),
+        redis('HGETALL', playerTeamsKey), redis('HKEYS', teamLogosKey)
+      ]) : [];
+      const [rosterData, scoringData] = await Promise.all([rosterRequest, scoringRequest]);
+      const [basePlayers = league.players, photoIds = [], profiles, playerTeamRecords, teamLogoIds] = rosterData;
       const uploadedLogos = new Set(teamLogoIds ?? []);
       const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => {
         const team = JSON.parse(value);
@@ -258,12 +288,20 @@ export default async function handler(req, res) {
       }));
       const overrides = asMap(profiles);
       const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
+      const publicRoster = {players, playerTeams, photoIds:(photoIds ?? []).map(Number),
+        storage, auth:authReady(), open:isOpen(), captainMultiplier:league.event.captainMultiplier};
+      if (view === 'roster') return cache(publicRoster);
+
+      const [all, original, extraEvents, results, bonusRecords, rules = {}, directTops, avatarRecords] = scoringData;
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
       const events = legacy.filter(event => event.enabled);
       const tops = Object.entries(placementPoints).filter(([id]) => !rules['deleted:top:' + id]).map(([id,value]) =>
         ({id,name:'Top ' + id.slice(3),points:value,enabled:true,...rules['top:' + id]}));
       const activePoints = Object.fromEntries(tops.filter(top => top.enabled).map(({id,points}) => [id,points]));
       const placementLabels = Object.fromEntries(tops.map(({id,name}) => [id,name]));
+      const eventInfo = events.map(({id,name,overrides}) => ({id,name,overrides}));
+      if (view === 'scores') return cache({events:eventInfo, placementPoints:activePoints, placementLabels,
+        bonuses:Object.values(asMap(bonusRecords)).map(value => JSON.parse(value))});
       const byEvent = Object.fromEntries(events.map(({id}) => [id, {}]));
       if (Object.hasOwn(byEvent, league.event.id)) byEvent[league.event.id] = asMap(original);
       for (const [field, placement] of Object.entries(asMap(results))) {
@@ -309,6 +347,7 @@ export default async function handler(req, res) {
       const ranking = teams.map(team => ({
         name:team.name, avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
+      if (view === 'ranking') return cache({...publicRoster,ranking,scores});
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain} : null,
         ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,overrides}) => ({id,name,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});

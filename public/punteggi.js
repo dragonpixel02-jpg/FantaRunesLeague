@@ -22,11 +22,14 @@ function eventCard(name, points, featured) {
 }
 
 async function start() {
-  const response = await fetch('/api/league');
+  const [response, account] = await Promise.all([
+    fetch('/api/league?view=scores'),
+    fetch('/api/league?view=account').then(result => result.ok ? result.json() : null).catch(() => null)
+  ]);
   if (!response.ok) throw new Error('Punti degli eventi non disponibili.');
   const state = await response.json();
-  byId('admin-link').hidden = !state.admin;
-  if (state.user) byId('account').replaceChildren(discordIdentity(state.user));
+  byId('admin-link').hidden = !account?.admin;
+  if (account?.user) byId('account').replaceChildren(discordIdentity(account.user));
   const tops = Object.entries(state.placementPoints).map(([id, points]) =>
     eventCard(state.placementLabels[id], points, id === 'top1'));
   const bonuses = state.bonuses.map(({name,points}) => eventCard(name, points, false));

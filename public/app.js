@@ -9,10 +9,14 @@ const read = async url => {
 };
 
 async function start() {
-  const {event,players:basePlayers} = await read('/league.json');
+  const [config, roster, account] = await Promise.all([
+    read('/league.json'), read('/api/league?view=roster').catch(() => null),
+    read('/api/league?view=account').catch(() => null)
+  ]);
+  const {event,players:basePlayers} = config;
   const access = new URLSearchParams(location.search).get('accesso');
   const notice = byId('notice');
-  const status = await read('/api/league').catch(() => null);
+  const status = roster ? {...roster,...account} : account;
   const players = status?.players ?? basePlayers;
   const draftKey = 'fanta:draft:' + event.id;
   let draft;
@@ -34,7 +38,7 @@ async function start() {
   const save = byId('save');
   let saving = false;
   byId('edition').textContent = event.name;
-  if (access || !status) {
+  if (access || !roster) {
     notice.hidden = false;
     notice.textContent = access === 'configurazione' ? 'Il login Discord è in attesa di configurazione.' :
       access ? 'Accesso Discord non riuscito. Riprova.' : 'Il servizio delle squadre è momentaneamente indisponibile.';

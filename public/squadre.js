@@ -8,8 +8,11 @@ const read = async url => {
 };
 
 async function start() {
-  const state = await read('/api/league');
-  byId('admin-link').hidden = !state.admin;
+  const [state, account] = await Promise.all([
+    read('/api/league?view=ranking'),
+    read('/api/league?view=account').catch(() => null)
+  ]);
+  byId('admin-link').hidden = !account?.admin;
   const status = byId('status');
   status.textContent = !state.storage ? 'Archivio delle squadre non disponibile.' :
       state.ranking.length ? '' : 'Nessuna squadra salvata.';
@@ -45,7 +48,7 @@ async function start() {
       card.append(heading, members);
       return card;
     }));
-  if (state.user) byId('account').replaceChildren(discordIdentity(state.user));
+  if (account?.user) byId('account').replaceChildren(discordIdentity(account.user));
 
 }
 start().catch(error => { byId('status').textContent = error.message; });

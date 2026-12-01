@@ -19,6 +19,8 @@ export default async function handler(req, res) {
       res.statusCode = 404;
       return res.end();
     }
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300');
     res.setHeader('Content-Type', 'image/' + format);
     return res.end(Buffer.from(encoded, 'base64'));
   } catch {
