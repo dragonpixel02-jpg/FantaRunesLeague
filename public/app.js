@@ -50,69 +50,93 @@ async function start() {
     byId('account').replaceChildren(document.createTextNode(status.user.name + ' '), form);
   }
 
+  const photoIds = new Set(status?.photoIds ?? []);
+  const memberships = new Map(teams.map(([id,team]) => [id, {team, entries:[]}]));
+  const independent = {team:null, entries:[]};
+  players.forEach((player,index) => {
+    const [, , link, teamId] = player;
+    const id = index + 1;
+    const group = memberships.get(teamId) ?? independent;
+    group.entries.push({player,id,priority:Number(Boolean(link)) * 2 + Number(photoIds.has(id))});
+  });
+  const groups = [...memberships.values(), independent];
+  groups.forEach(group => group.entries.sort((a,b) => b.priority - a.priority));
+
   function refresh() {
     const query = byId('search').value.trim().toLocaleLowerCase('it');
     const list = byId('players');
     list.replaceChildren();
-    players.forEach(([name,nickname,link,teamId], index) => {
-      if (teamFilter.value && teamFilter.value !== teamId) return;
-      const team = status?.playerTeams?.[teamId];
-      if (!(name + ' ' + nickname + ' ' + (team?.name ?? '')).toLocaleLowerCase('it').includes(query)) return;
-      const id = index + 1;
-      const active = selected.includes(id);
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'player';
-      button.setAttribute('aria-pressed', active);
-      button.disabled = saving || closed;
-      const portrait = document.createElement('span');
-      portrait.className = 'draft-portrait';
-      const initials = document.createElement('span');
-      initials.className = 'draft-initials';
-      initials.setAttribute('aria-hidden', 'true');
-      initials.textContent = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('it');
-      portrait.append(initials);
-      if (status?.photoIds?.includes(id)) {
-        const image = playerPhoto(id);
-        image.width = 224;
-        image.height = 224;
-        image.addEventListener('error', () => image.remove(), {once:true});
-        portrait.append(image);
+    for (const {team,entries} of groups) {
+      const grid = document.createElement('div');
+      grid.className = 'players roster-grid';
+      for (const {player:[name,nickname,link,teamId],id} of entries) {
+        if (teamFilter.value && teamFilter.value !== teamId) continue;
+        if (!(name + ' ' + nickname + ' ' + (team?.name ?? '')).toLocaleLowerCase('it').includes(query)) continue;
+        const active = selected.includes(id);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'player';
+        button.setAttribute('aria-pressed', active);
+        button.disabled = saving || closed;
+        const portrait = document.createElement('span');
+        portrait.className = 'draft-portrait';
+        const initials = document.createElement('span');
+        initials.className = 'draft-initials';
+        initials.setAttribute('aria-hidden', 'true');
+        initials.textContent = name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('it');
+        portrait.append(initials);
+        if (photoIds.has(id)) {
+          const image = playerPhoto(id);
+          image.width = 224;
+          image.height = 224;
+          image.addEventListener('error', () => image.remove(), {once:true});
+          portrait.append(image);
+        }
+        const mark = document.createElement('span');
+        mark.className = 'draft-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = active ? '✓' : '+';
+        portrait.append(mark);
+        const identity = document.createElement('span');
+        identity.className = 'draft-identity';
+        const label = playerName(name, link);
+        identity.append(label);
+        if (nickname) {
+          const alias = document.createElement('small');
+          alias.textContent = nickname;
+          identity.append(alias);
+        }
+        const tile = document.createElement('div');
+        tile.className = 'player-tile';
+        tile.append(button, identity);
+        button.dataset.playerId = id;
+        button.setAttribute('aria-label', [name,nickname].filter(Boolean).join(' · '));
+        button.append(portrait);
+        button.addEventListener('click', () => {
+          if (active) {
+            selected = selected.filter(player => player !== id);
+            if (captain === id) captain = null;
+          } else if (selected.length >= event.teamSize) {
+            feedback.textContent = 'Rimuovi un giocatore per fare spazio.';
+            return;
+          } else selected = [...selected,id];
+          updateDraft();
+          list.querySelector('[data-player-id="' + id + '"]')?.focus();
+        });
+        grid.append(tile);
       }
-      const mark = document.createElement('span');
-      mark.className = 'draft-mark';
-      mark.setAttribute('aria-hidden', 'true');
-      mark.textContent = active ? '✓' : '+';
-      portrait.append(mark);
-      const identity = document.createElement('span');
-      identity.className = 'draft-identity';
-      const label = playerName(name, link);
-      identity.append(label);
-      if (nickname) {
-        const alias = document.createElement('small');
-        alias.textContent = nickname;
-        identity.append(alias);
+      if (!grid.childElementCount) continue;
+      const section = document.createElement('section');
+      section.className = 'roster-group';
+      if (team || teams.length) {
+        const heading = document.createElement('h3');
+        if (team) heading.append(teamLabel(team));
+        else heading.textContent = 'Senza team';
+        section.append(heading);
       }
-      if (team) identity.append(teamLabel(team));
-      const tile = document.createElement('div');
-      tile.className = 'player-tile';
-      tile.append(button, identity);
-      button.setAttribute('aria-label', [name,nickname].filter(Boolean).join(' · '));
-      button.append(portrait);
-      button.addEventListener('click', () => {
-        if (active) {
-          selected = selected.filter(player => player !== id);
-          if (captain === id) captain = null;
-        } else if (selected.length >= event.teamSize) {
-          feedback.textContent = 'Rimuovi un giocatore per fare spazio.';
-          return;
-        } else selected = [...selected,id];
-        const position = Array.from(list.children).indexOf(tile);
-        updateDraft();
-        list.children[position]?.querySelector('button').focus();
-      });
-      list.append(tile);
-    });
+      section.append(grid);
+      list.append(section);
+    }
     if (!list.childElementCount) list.textContent = 'Nessun giocatore trovato.';
     byId('count').textContent = selected.length + ' / ' + event.teamSize + ' giocatori';
     byId('selection').replaceChildren(...Array.from({length:event.teamSize}, (_, index) => {
