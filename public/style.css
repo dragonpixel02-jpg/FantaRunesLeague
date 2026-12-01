@@ -68,3 +68,30 @@
 
 .brand{display:inline-flex;align-items:center;gap:10px}
 .brand-logo{width:36px;height:36px;flex:none;border-radius:50%;object-fit:contain;box-shadow:0 0 0 1px #ffffff45}
+
+.formation-grid,#selection,#teams .formation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0}
+.formation-card{
+  min-width:0;display:flex;flex-direction:column;align-items:stretch;text-align:center;padding:6px;
+  border:1px solid #51968e;border-radius:12px;background:linear-gradient(155deg,#275657,#182d34 55%,#142129);
+  box-shadow:inset 0 0 0 2px #0f1e28,0 5px 12px #0003;
+}
+#selection li{margin:0}
+.formation-card .draft-portrait{border-radius:8px}
+.formation-card .draft-initials{font-size:clamp(1rem,3vw,2.4rem)}
+.formation-card .draft-identity{padding:7px 0}
+.formation-card .draft-identity strong{font-size:clamp(.78rem,1.7vw,1.05rem)}
+.formation-card small{color:#ade4db;font-size:clamp(.7rem,1.4vw,.88rem)}
+.formation-captain{border-color:var(--gold);background:linear-gradient(155deg,#605032,#2c302a 52%,#202426)}
+.formation-empty{border-style:dashed;border-color:#516970;background:#151e27;box-shadow:none}
+.formation-empty .draft-portrait{opacity:.55}
+.formation-empty .draft-identity{color:var(--muted)}
+.captain-badge,.formation-points{align-self:center;border-radius:6px;padding:2px 5px;font-weight:750;font-size:.73rem}
+.captain-badge{color:#221a12;background:var(--gold)}
+.formation-points{margin-top:auto;color:#d4fcf5}
+.captain-badge+.formation-points{margin-top:3px}
+#selection button{margin:0;margin-top:auto;padding:3px 2px;font:inherit;font-size:.72rem;line-height:1.2}
+#teams.players{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.team-lineup{min-width:0;padding:14px;background:#121923;border:1px solid var(--line);border-radius:14px}
+.team-lineup-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 12px;background:none;border:0}
+#teams .team-lineup-heading h3{margin:0}
+.team-total{flex:none;color:var(--gold);background:#ffce821a;border:1px solid #ffce8240;border-radius:8px;padding:4px 8px}

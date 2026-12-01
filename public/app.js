@@ -1,3 +1,4 @@
+import {formationCard} from './formation-card.js';
 import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
@@ -106,16 +107,25 @@ async function start() {
     });
     if (!list.childElementCount) list.textContent = 'Nessun giocatore trovato.';
     byId('count').textContent = selected.length + ' / ' + event.teamSize + ' giocatori';
-    byId('selection').replaceChildren(...selected.map(id => {
-      const row = document.createElement('li');
-      row.textContent = players[id-1][1] || players[id-1][0];
+    byId('selection').replaceChildren(...Array.from({length:event.teamSize}, (_, index) => {
+      const id = selected[index];
+      const row = formationCard(players[id-1] ?? [], {
+        id, hasPhoto:status?.photoIds?.includes(id), captain:Boolean(id && captain === id)
+      });
+      if (!id || captain === id) return row;
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = 'Capitano';
+      button.textContent = 'Nomina capitano';
       button.disabled = saving || status?.open === false;
       button.setAttribute('aria-pressed', captain === id);
       button.setAttribute('aria-label', 'Capitano: ' + (players[id-1][1] || players[id-1][0]));
-      button.onclick = () => { captain = id; updateDraft(); byId('selection').children[selected.indexOf(id)]?.querySelector('button').focus(); };
+      button.onclick = () => {
+        captain = id;
+        updateDraft();
+        const card = byId('selection').children[index];
+        card.tabIndex = -1;
+        card.focus();
+      };
       row.append(button);
       return row;
     }));

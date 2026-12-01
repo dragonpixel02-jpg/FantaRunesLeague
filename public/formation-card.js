@@ -1,0 +1,49 @@
+import {playerPhoto} from './player-photo.js';
+
+export function formationCard([name, nickname], {id, hasPhoto, captain = false, points}) {
+  const card = document.createElement('li');
+  card.className = 'formation-card';
+  if (!name) card.classList.add('formation-empty');
+  if (captain) card.classList.add('formation-captain');
+
+  const portrait = document.createElement('div');
+  portrait.className = 'draft-portrait';
+  const initials = document.createElement('span');
+  initials.className = 'draft-initials';
+  initials.setAttribute('aria-hidden', 'true');
+  initials.textContent = name ? name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('it') : '+';
+  portrait.append(initials);
+  if (hasPhoto) {
+    const image = playerPhoto(id);
+    image.width = 224;
+    image.height = 224;
+    image.addEventListener('error', () => image.remove(), {once:true});
+    portrait.append(image);
+  }
+
+  const identity = document.createElement('div');
+  identity.className = 'draft-identity';
+  const label = document.createElement('strong');
+  label.textContent = name || 'Posto libero';
+  identity.append(label);
+  if (nickname) {
+    const alias = document.createElement('small');
+    alias.textContent = nickname;
+    identity.append(alias);
+  }
+  card.append(portrait, identity);
+
+  if (captain) {
+    const badge = document.createElement('span');
+    badge.className = 'captain-badge';
+    badge.textContent = '♛ Capitano';
+    card.append(badge);
+  }
+  if (points !== undefined) {
+    const score = document.createElement('span');
+    score.className = 'formation-points';
+    score.textContent = points + ' pt';
+    card.append(score);
+  }
+  return card;
+}

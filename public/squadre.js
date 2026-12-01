@@ -1,4 +1,4 @@
-import {playerPhoto} from './player-photo.js';
+import {formationCard} from './formation-card.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
   const response = await fetch(url);
@@ -8,30 +8,31 @@ const read = async url => {
 
 async function start() {
   const state = await read('/api/league');
-  const label = id => state.players[id - 1][1] || state.players[id - 1][0];
   byId('admin-link').hidden = !state.admin;
   const status = byId('status');
   status.textContent = !state.storage ? 'Archivio delle squadre non disponibile.' :
       state.ranking.length ? '' : 'Nessuna squadra salvata.';
   byId('teams').replaceChildren(...state.ranking.map(team => {
       const card = document.createElement('article');
-      card.className = 'panel';
+      card.className = 'team-lineup';
+      const heading = document.createElement('header');
+      heading.className = 'team-lineup-heading';
       const title = document.createElement('h3');
       title.textContent = team.name;
       const total = document.createElement('strong');
+      total.className = 'team-total';
       total.textContent = team.points + ' pt';
+      heading.append(title, total);
       const members = document.createElement('ul');
+      members.className = 'formation-grid';
       for (const id of team.players) {
-        const row = document.createElement('li');
-        row.textContent = label(id) + (id === team.captain ? ' (capitano)' : '') +
-          ' · ' + (state.scores[id] ?? 0) + ' pt';
-        if (state.photoIds?.includes(id)) {
-          row.classList.add('player-identity');
-          row.prepend(playerPhoto(id));
-        }
-        members.append(row);
+        const captain = id === team.captain;
+        members.append(formationCard(state.players[id - 1], {
+          id, captain, hasPhoto:state.photoIds?.includes(id),
+          points:(state.scores[id] ?? 0) * (captain ? state.captainMultiplier : 1)
+        }));
       }
-      card.append(title, total, members);
+      card.append(heading, members);
       return card;
     }));
   if (state.user) byId('account').textContent = state.user.name;
