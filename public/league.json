@@ -1,5 +1,5 @@
 {
-  "event": {"id":"lega-1","name":"Prima edizione","teamSize":3,"captainMultiplier":2,"closesAt":null},
+  "event": {"id":"lega-1","name":"Prima edizione","teamSize":3,"captainMultiplier":2,"closesAt":"2026-12-05T08:00:00+01:00"},
   "players":[
     ["G. Zorzi","DIABLOZ"], ["E. Falco","KAI HAWKMOON"], ["A. Miraglia","TIGER"],
     ["M. Mikulski",""], ["L. Bartolini","LOLLOASHE"], ["G. Sensi","PEPPE"],
