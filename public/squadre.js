@@ -1,11 +1,70 @@
 import {discordIdentity} from './discord-identity.js';
-import {formationCard} from './formation-card.js';
+import {formationCard, playerName} from './formation-card.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
   const response = await fetch(url);
   if (!response.ok) throw new Error('Dati delle squadre non disponibili.');
   return response.json();
 };
+
+function renderPlayerRankings(state) {
+  const picks = new Map();
+  const captains = new Map();
+  for (const team of state.ranking) {
+    for (const id of team.players) picks.set(id, (picks.get(id) ?? 0) + 1);
+    captains.set(team.captain, (captains.get(team.captain) ?? 0) + 1);
+  }
+  const metrics = [
+    {title:'Più scelti', values:picks, unit:value => value === 1 ? 'squadra' : 'squadre', empty:'Nessuna formazione salvata.'},
+    {title:'Più scelti come capitano', values:captains, unit:value => value === 1 ? 'nomina' : 'nomine', empty:'Nessun capitano nominato.'},
+    {title:'Migliori punteggi', values:new Map(Object.entries(state.scores).map(([id,score]) => [Number(id),score])),
+      unit:() => 'pt', empty:'Nessun punto assegnato.'}
+  ];
+  const panels = metrics.map(({title,values,unit,empty}) => {
+    const panel = document.createElement('article');
+    panel.className = 'player-ranking-panel';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    panel.append(heading);
+    const entries = state.players.map(([name,nickname,link], index) =>
+      ({name,nickname,link,value:values.get(index + 1) ?? 0}))
+      .filter(({value}) => value > 0)
+      .sort((a,b) => b.value - a.value || a.name.localeCompare(b.name, 'it'));
+    if (!entries.length) {
+      const message = document.createElement('p');
+      message.textContent = empty;
+      panel.append(message);
+      return panel;
+    }
+    const list = document.createElement('ol');
+    let position = 0;
+    for (const [index,entry] of entries.entries()) {
+      if (index === 0 || entry.value !== entries[index - 1].value) position = index + 1;
+      const row = document.createElement('li');
+      const rank = document.createElement('span');
+      rank.className = 'player-rank-position';
+      rank.textContent = position + '°';
+      rank.setAttribute('aria-label', 'Posizione ' + position);
+      const identity = document.createElement('span');
+      identity.className = 'player-rank-identity';
+      identity.append(playerName(entry.name, entry.link));
+      if (entry.nickname) {
+        const alias = document.createElement('small');
+        alias.textContent = entry.nickname;
+        identity.append(alias);
+      }
+      const value = document.createElement('strong');
+      value.className = 'player-rank-value';
+      value.textContent = entry.value + ' ' + unit(entry.value);
+      row.append(rank, identity, value);
+      list.append(row);
+    }
+    panel.append(list);
+    return panel;
+  });
+  document.getElementById('player-rankings').replaceChildren(...panels);
+  byId('player-ranking-status').textContent = '';
+}
 
 async function start() {
   const [state, account] = await Promise.all([
@@ -19,6 +78,8 @@ async function start() {
   const count = byId('team-count');
   count.hidden = !state.ranking.length;
   count.textContent = state.ranking.length + (state.ranking.length === 1 ? ' squadra iscritta' : ' squadre iscritte');
+  if (state.storage) renderPlayerRankings(state);
+  else byId('player-ranking-status').textContent = 'Archivio delle squadre non disponibile.';
   let position = 0;
   byId('teams').replaceChildren(...state.ranking.map((team, index) => {
       if (index === 0 || state.ranking[index - 1].points !== team.points) position = index + 1;
@@ -51,4 +112,7 @@ async function start() {
   if (account?.user) byId('account').replaceChildren(discordIdentity(account.user));
 
 }
-start().catch(error => { byId('status').textContent = error.message; });
+start().catch(error => {
+  byId('status').textContent = error.message;
+  byId('player-ranking-status').textContent = error.message;
+});
