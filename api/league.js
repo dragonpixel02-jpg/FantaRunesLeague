@@ -364,7 +364,8 @@ export default async function handler(req, res) {
       const avatars = asMap(avatarRecords);
       const ranking = teams.map(team => ({
         name:team.name, teamName:team.teamName ?? '', avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
-      })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
+      })).sort((a,b) => b.points - a.points || Number(Boolean(b.teamName)) - Number(Boolean(a.teamName)) ||
+        a.name.localeCompare(b.name, 'it'));
       if (view === 'ranking') return cache({...publicRoster,ranking,scores});
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain,teamName:own.teamName ?? ''} : null,
