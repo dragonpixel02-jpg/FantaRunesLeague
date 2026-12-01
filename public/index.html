@@ -11,16 +11,15 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="#eventi"><img class="brand-logo" src="/logo.webp" width="36" height="36" alt=""><span>FANTA <b>RIFTBOUND</b></span></a><div class="links"><a href="#eventi">Eventi</a><a href="/squadre.html">Squadre</a><a href="#punteggi">Punteggi</a><a href="#guida">Guida</a><a id="admin-link" href="/admin.html" hidden>Admin</a></div><div id="account"><a class="button discord" href="/api/auth">Accedi con Discord</a></div></nav></header>
-<main class="wrap">
+<main class="wrap home">
 <section class="hero" id="eventi">
 <div class="hero-copy"><p class="eyebrow" id="edition">PRIMA EDIZIONE</p><h1>La tua squadra.<br><em>Il tuo Rift.</em></h1><p>Scegli i tuoi giocatori, nomina il capitano e scala la classifica del Fanta Riftbound.</p><a class="button primary" href="#squadra">Crea la squadra</a></div>
 <div class="art" aria-hidden="true"><div class="card side left"></div><div class="card side right"></div><div class="card central"><div class="gem"></div></div></div>
 </section>
-<section class="panel lower"><h2>Eventi della lega</h2><ul id="scoring-events"></ul></section>
 <p id="notice" role="status" hidden></p>
 <section class="draft" id="squadra">
-<div><p class="eyebrow">LA ROSA</p><h2>Giocatori</h2><label class="sr" for="search">Cerca giocatore o nickname</label><input id="search" type="search" placeholder="Cerca giocatore o nickname"><div id="players" class="players"></div></div>
-<aside class="panel"><p class="eyebrow">FORMAZIONE</p><h2>La mia squadra</h2><p id="count"></p><ol id="selection" class="formation-grid"></ol><div id="countdown" class="countdown" hidden><p>Tempo alla chiusura</p><div class="countdown-digits" role="timer"><span><strong id="days">00</strong>giorni</span><span><strong id="hours">00</strong>ore</span><span><strong id="minutes">00</strong>minuti</span><span><strong id="seconds">00</strong>secondi</span></div></div><p id="deadline"></p><button id="save" class="button primary" type="button" disabled>Salva formazione</button><p id="feedback" role="status"></p></aside>
+<div class="draft-roster"><h2>Scegli i giocatori</h2><label class="sr" for="search">Cerca giocatore o nickname</label><input id="search" type="search" placeholder="Cerca giocatore o nickname"><div id="players" class="players"></div></div>
+<aside class="panel draft-summary"><div class="draft-summary-heading"><h2>La mia squadra</h2><p id="count"></p></div><ol id="selection" class="formation-grid"></ol><div id="countdown" class="countdown" hidden><p>Tempo alla chiusura</p><div class="countdown-digits" role="timer"><span><strong id="days">00</strong>giorni</span><span><strong id="hours">00</strong>ore</span><span><strong id="minutes">00</strong>minuti</span><span><strong id="seconds">00</strong>secondi</span></div></div><p id="deadline"></p><button id="save" class="button primary" type="button" disabled>Salva formazione</button><p id="feedback" role="status"></p></aside>
 </section>
 <section id="punteggi" class="panel lower"><p class="eyebrow">PUNTEGGI</p><h2>Classifica</h2><div id="ranking">In attesa dei risultati della prima edizione.</div><details id="scores" hidden><summary>Punti dei giocatori</summary><ul id="player-points"></ul></details></section>
 <section id="guida" class="panel lower"><p class="eyebrow">REGOLAMENTO</p><h2>Come funziona</h2><ol id="rules"></ol></section>

@@ -101,3 +101,15 @@
 .countdown-digits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}
 .countdown-digits span{border-radius:6px;padding:4px 0;background:#111720;color:var(--muted);font-size:.72rem}
 .countdown-digits strong{display:block;color:var(--ink);font-size:clamp(1.05rem,3vw,1.42rem);font-variant-numeric:tabular-nums}
+
+.home .hero{margin-bottom:clamp(24px,4vw,48px)}
+.home .draft{gap:clamp(16px,2.4vw,28px);scroll-margin-top:16px}
+.draft-roster{min-width:0;padding:clamp(14px,2vw,24px);background:#121822;border:1px solid var(--line);border-radius:16px}
+.home .draft h2{font-size:clamp(1.38rem,2.8vw,2rem)}
+.draft-summary-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:16px}
+.draft-summary-heading #count{margin:0;font-size:.88rem}
+.home #search{margin:14px 0}
+.home #deadline{margin:10px 0 14px;font-size:.88rem}
+.home #save{width:100%}
+.home #feedback:empty{display:none}
+.home .lower{margin-top:clamp(16px,2.4vw,28px)}
