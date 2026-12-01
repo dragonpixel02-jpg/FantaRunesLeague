@@ -8,7 +8,7 @@ const read = async url => {
 };
 
 async function start() {
-  const {event,players:basePlayers,scores} = await read('/league.json');
+  const {event,players:basePlayers} = await read('/league.json');
   const access = new URLSearchParams(location.search).get('accesso');
   const notice = byId('notice');
   const status = await read('/api/league').catch(() => null);
@@ -176,23 +176,6 @@ async function start() {
     } catch (error) { feedback.textContent = error.message; }
     finally { saving = false; refresh(); }
   };
-  if (status?.ranking.length) {
-    const list = document.createElement('ol');
-    status.ranking.forEach(row => {
-      const item = document.createElement('li');
-      item.textContent = row.name + ' · ' + row.points + ' pt';
-      list.append(item);
-    });
-    byId('ranking').replaceChildren(list);
-  }
-  for (const [id,score] of Object.entries(status?.scores ?? scores)) {
-    const player = players[Number(id)-1];
-    if (!player) continue;
-    const item = document.createElement('li');
-    item.textContent = (player[1] || player[0]) + ' · ' + score + ' pt';
-    byId('player-points').append(item);
-  }
-  byId('scores').hidden = !byId('player-points').children.length;
   for (const rule of ['Accedi con Discord.', 'Scegli ' + event.teamSize + ' giocatori diversi e nomina un capitano.',
     'Salva la formazione prima della chiusura delle iscrizioni.',
     'Somma i punti dei giocatori. I punti del capitano valgono ×' + event.captainMultiplier + '.']) {

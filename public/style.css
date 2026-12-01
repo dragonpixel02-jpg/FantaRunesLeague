@@ -145,3 +145,9 @@
 #team-count[hidden],#teams:empty{display:none}
 .team-position{flex:none;color:var(--gold);font-weight:800;font-variant-numeric:tabular-nums}
 .team-lineup-heading h3{flex:1}
+
+.home .home-guide{margin-top:clamp(22px,3.8vw,42px);scroll-margin-top:16px}
+.home-guide ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;margin:16px 0 0;padding-left:1.55rem;color:var(--muted)}
+.home-guide li{padding-left:4px}
+.home-guide li::marker{font-weight:750;color:var(--cyan)}
+@media(max-width:640px){.home-guide ol{grid-template-columns:1fr}}
