@@ -1,3 +1,4 @@
+import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
   const response = await fetch(url);
@@ -24,6 +25,10 @@ async function start() {
         const row = document.createElement('li');
         row.textContent = label(id) + (id === team.captain ? ' (capitano)' : '') +
           ' · ' + (state.scores[id] ?? 0) + ' pt';
+        if (state.photoIds?.includes(id)) {
+          row.classList.add('player-identity');
+          row.prepend(playerPhoto(id));
+        }
         members.append(row);
       }
       card.append(title, total, members);

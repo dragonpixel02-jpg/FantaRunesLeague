@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { authReady, json, origin, redis, session, storageReady } from '../lib/server.js';
-import { league, isOpen, validTeam, points, placementPoints } from '../lib/league.js';
+import { league, isOpen, validTeam, points, placementPoints, photosKey } from '../lib/league.js';
 
 const teamsKey = 'fanta:teams:' + league.event.id;
 const legacyResultsKey = 'fanta:placements:' + league.event.id;
@@ -132,6 +132,25 @@ async function manage(req, res) {
     await redis('HSET', topAssignmentsKey, eventId + ':' + id, assigned ? '1' : '0');
     return json(res, 200, {saved:true});
   }
+  if (action === 'setPhoto') {
+    const {id, photo} = req.body;
+    const players = await roster();
+    const match = typeof photo === 'string' && photo.length <= 350000
+      && /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo);
+    if (!Number.isInteger(id) || id < 1 || id > players.length || !match) {
+      return json(res, 400, {error:'Scegli un giocatore e una foto JPEG o PNG fino a 256 KB.'});
+    }
+    const bytes = Buffer.from(match[2], 'base64');
+    const png = bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+      && bytes.subarray(-12).toString('hex') === '0000000049454e44ae426082';
+    const jpeg = bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
+      && bytes.subarray(-2).toString('hex') === 'ffd9';
+    if (bytes.length > 262144 || !(match[1] === 'png' ? png : jpeg)) {
+      return json(res, 400, {error:'Il file deve essere una foto JPEG o PNG valida fino a 256 KB.'});
+    }
+    await redis('HSET', photosKey, id, match[1] + ':' + bytes.toString('base64'));
+    return json(res, 200, {saved:true});
+  }
   if (action === 'addPlayer') {
     const name = clean(req.body.name, 80);
     const nickname = clean(req.body.nickname, 60);
@@ -178,9 +197,9 @@ export default async function handler(req, res) {
   const storage = storageReady();
   try {
     if (req.method === 'GET') {
-      const [players = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops] = storage ? await Promise.all([
+      const [players = league.players, all, original, extraEvents, results, bonusRecords, rules = {}, directTops, photoIds = []] = storage ? await Promise.all([
         roster(), redis('HGETALL', teamsKey), redis('HGETALL', legacyResultsKey),
-        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey)
+        redis('HGETALL', eventsKey), redis('HGETALL', resultsKey), redis('HGETALL', bonusKey), scoringRules(), redis('HGETALL', topAssignmentsKey), redis('HKEYS', photosKey)
       ]) : [];
       const legacy = legacyEvents(extraEvents).filter(({id}) => !rules['deleted:legacy:' + id]).map(({id,name}) => ({id,name,enabled:true,...rules['legacy:' + id]}));
       const events = legacy.filter(event => event.enabled);
@@ -234,7 +253,7 @@ export default async function handler(req, res) {
       })).sort((a,b) => b.points - a.points || a.name.localeCompare(b.name, 'it'));
       const own = teams.find(team => team.owner === user?.id);
       return json(res, 200, {user:user ? {name:user.name} : null, team:own ? {players:own.players,captain:own.captain} : null,
-        ranking, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name}) => ({id,name})), bonuses, players, byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
+        ranking, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name}) => ({id,name})), bonuses, players, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
     if (!user) return json(res, 401, {error:'Accedi con Discord.'});

@@ -1,3 +1,4 @@
+import {playerPhoto} from './player-photo.js';
 const byId = id => document.getElementById(id);
 const read = async url => {
   const response = await fetch(url);
@@ -69,7 +70,11 @@ async function start() {
       const mark = document.createElement('b');
       mark.setAttribute('aria-hidden', 'true');
       mark.textContent = active ? '✓' : '+';
-      button.append(label, mark);
+      const identity = document.createElement('span');
+      identity.className = 'player-identity';
+      if (status?.photoIds?.includes(id)) identity.append(playerPhoto(id));
+      identity.append(label);
+      button.append(identity, mark);
       button.addEventListener('click', () => {
         if (active) {
           selected = selected.filter(player => player !== id);

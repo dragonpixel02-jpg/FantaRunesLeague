@@ -1,4 +1,6 @@
 const byId = id => document.getElementById(id);
+const photoForm = byId('photo-form');
+const photoPlayer = photoForm.elements.namedItem('id');
 const forms = [...document.querySelectorAll('.admin-form')];
 const assignForm = byId('bonus-assign');
 const bonusPlayer = assignForm.elements.namedItem('id');
@@ -76,6 +78,9 @@ function render(selectedKey = scoringField.value) {
     new Option(nickname ? name + ' · ' + nickname : name, index + 1));
   bonusPlayer.replaceChildren(...options);
   if (selectedBonusPlayer) bonusPlayer.value = selectedBonusPlayer;
+  const selectedPhotoPlayer = photoPlayer.value;
+  photoPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
+  if (selectedPhotoPlayer) photoPlayer.value = selectedPhotoPlayer;
   const rules = scoringRules();
   scoringField.replaceChildren(...rules.map(rule => new Option(
     rule.name + (rule.enabled === false ? ' (disattivato)' : ''), rule.key)));
@@ -94,6 +99,7 @@ async function save(form, body, success) {
     state = await request();
     if (body.action === 'createEvent' || body.action === 'addPlayer') form.reset();
     render(body.action === 'createEvent' ? 'bonus:' + result.id : undefined);
+    if (body.action === 'setPhoto') photoForm.elements.namedItem('photo').value = '';
     feedback.textContent = success;
   } catch (error) {
     feedback.textContent = error.message;
@@ -165,6 +171,41 @@ async function start() {
     save(scoringForm, body, 'Evento eliminato.');
   });
   bind(byId('event-form'), 'createEvent', 'Evento creato.');
+  photoForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = photoForm.elements.namedItem('photo');
+    const file = input.files[0];
+    const feedback = photoForm.querySelector('[role=status]');
+    if (!file || !['image/jpeg','image/png'].includes(file.type)) {
+      feedback.textContent = 'Scegli un file JPEG o PNG.';
+      return;
+    }
+    const id = Number(photoPlayer.value);
+    const button = photoForm.querySelector('button');
+    button.disabled = true;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      let photo = canvas.toDataURL(file.type, 0.88);
+      if (photo.length > 349500) {
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(canvas.width * 0.65));
+        small.height = Math.max(1, Math.round(canvas.height * 0.65));
+        small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+        photo = small.toDataURL(file.type, 0.88);
+      }
+      await save(photoForm, {action:'setPhoto',id,photo}, 'Foto salvata.');
+    } catch {
+      feedback.textContent = 'Impossibile leggere la foto. Prova con un altro file.';
+    } finally {
+      button.disabled = false;
+    }
+  });
   bind(byId('player-form'), 'addPlayer', 'Giocatore aggiunto alla rosa.');
 }
 

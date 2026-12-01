@@ -24,3 +24,7 @@
 #event-edit-fields[hidden],.admin-form[hidden]{display:none}
 .danger{background:#572934;color:var(--ink);border-color:#b76172}
 .danger:hover{background:#753a47}
+
+.player-identity{display:flex;align-items:center;gap:8px;min-width:0}
+.player-photo{flex:none;width:36px;height:36px;border-radius:50%;object-fit:cover;background:var(--line)}
+#teams .player-identity{margin-block:4px}
