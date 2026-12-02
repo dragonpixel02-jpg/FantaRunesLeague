@@ -61,7 +61,7 @@ function showScoringRule() {
     label.textContent = item.name;
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = '0';
+    input.min = '-10000';
     input.max = '10000';
     input.name = 'override:' + item.id;
     input.placeholder = String(item.points);

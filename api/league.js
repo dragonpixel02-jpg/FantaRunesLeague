@@ -92,13 +92,13 @@ async function manage(req, res) {
     }
     if (await redis('HEXISTS', rulesKey, deletedKey)) return json(res, 404, {error:'Evento eliminato.'});
     if (!name || typeof enabled !== 'boolean') return json(res, 400, {error:'Regola non valida.'});
-    if (top && (!Number.isInteger(value) || value < 0 || value > 10000)) {
-      return json(res, 400, {error:'Inserisci un punteggio intero da 0 a 10.000.'});
+    if (top && (!Number.isInteger(value) || value < -10000 || value > 10000)) {
+      return json(res, 400, {error:'Inserisci un punteggio intero da -10.000 a 10.000.'});
     }
     const overrides = req.body.overrides ?? {};
     if (event && (typeof overrides !== 'object' || Array.isArray(overrides) ||
         Object.entries(overrides).some(([key,points]) => !Object.hasOwn(placementPoints,key) ||
-          !Number.isInteger(points) || points < 0 || points > 10000))) {
+          !Number.isInteger(points) || points < -10000 || points > 10000))) {
       return json(res, 400, {error:'Controlla i punti dei piazzamenti per questo evento.'});
     }
     await redis('HSET', rulesKey, kind + ':' + id,
@@ -108,8 +108,8 @@ async function manage(req, res) {
   if (action === 'createEvent' || action === 'editEvent') {
     const name = clean(req.body.name, 80);
     const value = req.body.points;
-    if (!name || !Number.isInteger(value) || value < 0 || value > 10000) {
-      return json(res, 400, {error:'Inserisci un nome e un punteggio intero da 0 a 10.000.'});
+    if (!name || !Number.isInteger(value) || value < -10000 || value > 10000) {
+      return json(res, 400, {error:'Inserisci un nome e un punteggio intero da -10.000 a 10.000.'});
     }
     const record = JSON.stringify({name,description,points:value});
     if (action === 'createEvent') {

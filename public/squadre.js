@@ -31,7 +31,7 @@ function renderPlayerRankings(state) {
       const [name,nickname,link] = player;
       return [{name,nickname,link,value:values.get(index + 1) ?? 0}];
     })
-      .filter(({value}) => value > 0)
+      .filter(({value}) => value !== 0)
       .sort((a,b) => b.value - a.value || a.name.localeCompare(b.name, 'it'));
     if (!entries.length) {
       const message = document.createElement('p');
