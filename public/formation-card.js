@@ -1,3 +1,4 @@
+import {formatPoints} from './format-points.js';
 import {playerPhoto} from './player-photo.js';
 
 export function playerName(name, link) {
@@ -74,7 +75,7 @@ export function formationCard([name, nickname, link], {id, hasPhoto, captain = f
   if (points !== undefined) {
     const score = document.createElement('span');
     score.className = 'formation-points';
-    score.textContent = points + ' pt';
+    score.textContent = formatPoints(points) + ' pt';
     card.append(score);
   }
   return card;

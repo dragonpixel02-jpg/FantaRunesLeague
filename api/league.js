@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { authReady, json, origin, redis, session, storageReady } from '../lib/server.js';
-import { league, isOpen, validTeam, points, placementPoints, photosKey, teamLogosKey } from '../lib/league.js';
+import { league, isOpen, validTeam, points, validPoints, roundPoints, placementPoints, photosKey, teamLogosKey } from '../lib/league.js';
 
 import { avatarsKey, discordAvatar } from '../lib/discord-avatar.js';
 
@@ -92,13 +92,13 @@ async function manage(req, res) {
     }
     if (await redis('HEXISTS', rulesKey, deletedKey)) return json(res, 404, {error:'Evento eliminato.'});
     if (!name || typeof enabled !== 'boolean') return json(res, 400, {error:'Regola non valida.'});
-    if (top && (!Number.isInteger(value) || value < -10000 || value > 10000)) {
-      return json(res, 400, {error:'Inserisci un punteggio intero da -10.000 a 10.000.'});
+    if (top && !validPoints(value)) {
+      return json(res, 400, {error:'Inserisci un punteggio da -10.000 a 10.000 con al massimo due decimali.'});
     }
     const overrides = req.body.overrides ?? {};
     if (event && (typeof overrides !== 'object' || Array.isArray(overrides) ||
         Object.entries(overrides).some(([key,points]) => !Object.hasOwn(placementPoints,key) ||
-          !Number.isInteger(points) || points < -10000 || points > 10000))) {
+          !validPoints(points)))) {
       return json(res, 400, {error:'Controlla i punti dei piazzamenti per questo evento.'});
     }
     await redis('HSET', rulesKey, kind + ':' + id,
@@ -108,8 +108,8 @@ async function manage(req, res) {
   if (action === 'createEvent' || action === 'editEvent') {
     const name = clean(req.body.name, 80);
     const value = req.body.points;
-    if (!name || !Number.isInteger(value) || value < -10000 || value > 10000) {
-      return json(res, 400, {error:'Inserisci un nome e un punteggio intero da -10.000 a 10.000.'});
+    if (!name || !validPoints(value)) {
+      return json(res, 400, {error:'Inserisci un nome e un punteggio da -10.000 a 10.000 con al massimo due decimali.'});
     }
     const record = JSON.stringify({name,description,points:value});
     if (action === 'createEvent') {
@@ -360,7 +360,7 @@ export default async function handler(req, res) {
           const value = rules['legacy:' + eventId]?.overrides?.[placement] ?? activePoints[placement];
           if (eventId === league.event.id && !Object.hasOwn(direct, placement + ':' + id)) scores[id] = value;
           else if (eventId === league.event.id) continue;
-          else scores[id] = (scores[id] ?? 0) + value;
+          else scores[id] = roundPoints((scores[id] ?? 0) + value);
         }
       }
       for (const [key, assigned] of Object.entries(direct)) {
@@ -371,7 +371,7 @@ export default async function handler(req, res) {
           if (Object.hasOwn(activePoints, top)) {
             const originalValue = byEvent[league.event.id]?.[id] === top
               ? rules['legacy:' + league.event.id]?.overrides?.[top] : undefined;
-            scores[id] = (scores[id] ?? 0) + (originalValue ?? activePoints[top]);
+            scores[id] = roundPoints((scores[id] ?? 0) + (originalValue ?? activePoints[top]));
           }
         } else topPlayers[top].delete(Number(id));
       }
@@ -379,7 +379,7 @@ export default async function handler(req, res) {
         id, ...JSON.parse(record), players:(await redis('SMEMBERS', bonusPlayersKey + ':' + id) ?? []).map(Number)
       })));
       for (const bonus of bonuses) {
-        for (const id of bonus.players) scores[id] = (scores[id] ?? 0) + bonus.points;
+        for (const id of bonus.players) scores[id] = roundPoints((scores[id] ?? 0) + bonus.points);
       }
       for (const id of removed) delete scores[id];
       const teams = Object.values(asMap(all)).map(value => JSON.parse(value))

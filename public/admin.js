@@ -1,3 +1,4 @@
+import {formatPoints} from './format-points.js';
 import {discordIdentity} from './discord-identity.js';
 const byId = id => document.getElementById(id);
 const photoForm = byId('photo-form');
@@ -36,9 +37,19 @@ function showBonusAssignment() {
   byId('direct-assignment').hidden = rule?.kind === 'legacy';
   if (rule?.kind === 'legacy') {
     placement.replaceChildren(new Option('Nessun risultato', ''), ...Object.entries(state.placementPoints).map(([id,points]) =>
-      new Option(state.placementLabels[id] + ' · ' + (rule.overrides?.[id] ?? points) + ' pt', id)));
+      new Option(state.placementLabels[id] + ' · ' + formatPoints(rule.overrides?.[id] ?? points) + ' pt', id)));
     placement.value = state.byEvent[rule.id]?.[bonusPlayer.value] ?? '';
   } else assigned.value = rule?.players?.includes(Number(bonusPlayer.value)) ? 'yes' : 'no';
+}
+
+function readPoints(value) {
+  const text = value.trim().replace('−', '-');
+  return /^[+-]?(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(text)
+    ? Number(text.replace(',', '.')) : null;
+}
+
+function editPoints(value) {
+  return String(value).replace('.', ',');
 }
 
 function showScoringRule() {
@@ -52,7 +63,7 @@ function showScoringRule() {
   const legacy = rule.kind === 'legacy';
   byId('scoring-points').hidden = legacy;
   points.required = !legacy;
-  points.value = legacy ? '' : rule.points;
+  points.value = legacy ? '' : editPoints(rule.points);
   byId('scoring-status').hidden = rule.kind === 'bonus';
   const overrides = byId('override-fields');
   byId('scoring-overrides').hidden = !legacy;
@@ -60,12 +71,11 @@ function showScoringRule() {
     const label = document.createElement('label');
     label.textContent = item.name;
     const input = document.createElement('input');
-    input.type = 'number';
-    input.min = '-10000';
-    input.max = '10000';
+    input.inputMode = 'decimal';
+    input.maxLength = 12;
     input.name = 'override:' + item.id;
-    input.placeholder = String(item.points);
-    input.value = rule.overrides?.[item.id] ?? '';
+    input.placeholder = editPoints(item.points);
+    input.value = rule.overrides?.[item.id] === undefined ? '' : editPoints(rule.overrides[item.id]);
     label.append(input);
     return label;
   }) : []));
@@ -155,7 +165,7 @@ function bind(form, action, success) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(form));
     if ('id' in fields) fields.id = Number(fields.id);
-    if ('points' in fields) fields.points = Number(fields.points);
+    if ('points' in fields) fields.points = readPoints(fields.points);
     save(form, {action,...fields}, success);
   });
 }
@@ -225,14 +235,14 @@ async function start() {
     if (!rule) return;
     const fields = new FormData(scoringForm);
     const overrides = Object.fromEntries([...fields].filter(([key,value]) =>
-      key.startsWith('override:') && value !== '').map(([key,value]) => [key.slice(9),Number(value)]));
+      key.startsWith('override:') && value.trim() !== '').map(([key,value]) => [key.slice(9),readPoints(value)]));
     if (rule.kind === 'bonus') {
       save(scoringForm, {action:'editEvent',eventId:rule.id,name:fields.get('name'),description:fields.get('description'),
-        points:Number(fields.get('points'))}, 'Evento aggiornato.');
+        points:readPoints(fields.get('points'))}, 'Evento aggiornato.');
       return;
     }
     save(scoringForm, {action:'setScoringRule',overrides,kind:rule.kind,id:rule.id,
-      name:fields.get('name'),description:fields.get('description'),points:Number(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
+      name:fields.get('name'),description:fields.get('description'),points:readPoints(fields.get('points')),enabled:fields.get('enabled') === 'yes'}, 'Regola aggiornata.');
   });
   assignForm.addEventListener('submit', event => {
     event.preventDefault();

@@ -1,3 +1,4 @@
+import {formatPoints} from './format-points.js';
 import {discordIdentity} from './discord-identity.js';
 import {formationCard, playerName} from './formation-card.js';
 const byId = id => document.getElementById(id);
@@ -58,7 +59,7 @@ function renderPlayerRankings(state) {
       }
       const value = document.createElement('strong');
       value.className = 'player-rank-value';
-      value.textContent = entry.value + ' ' + unit(entry.value);
+      value.textContent = formatPoints(entry.value) + ' ' + unit(entry.value);
       row.append(rank, identity, value);
       list.append(row);
     }
@@ -97,7 +98,7 @@ async function start() {
       title.append(owner);
       const total = document.createElement('strong');
       total.className = 'team-total';
-      total.textContent = team.points + ' pt';
+      total.textContent = formatPoints(team.points) + ' pt';
       const rank = document.createElement('span');
       rank.className = 'team-position';
       rank.textContent = position + '°';

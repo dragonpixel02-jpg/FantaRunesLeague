@@ -1,6 +1,6 @@
+import {formatPoints} from './format-points.js';
 import {discordIdentity} from './discord-identity.js';
 const byId = id => document.getElementById(id);
-const format = new Intl.NumberFormat('it-IT');
 
 function eventCard(name, points, featured, description) {
   const item = document.createElement('li');
@@ -15,7 +15,7 @@ function eventCard(name, points, featured, description) {
   title.textContent = name;
   const score = document.createElement('p');
   const value = document.createElement('strong');
-  value.textContent = format.format(points);
+  value.textContent = formatPoints(points);
   score.append(value, ' pt');
   item.append(ornament, title);
   if (description) {
