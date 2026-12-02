@@ -98,16 +98,19 @@ function showTeam() {
 
 function render(selectedKey = scoringField.value) {
   const selectedBonusPlayer = bonusPlayer.value;
-  const options = state.players.map(([name,nickname], index) =>
-    new Option(nickname ? name + ' · ' + nickname : name, index + 1));
+  const options = state.players.flatMap((player, index) => {
+    if (!player) return [];
+    const [name,nickname] = player;
+    return [new Option(nickname ? name + ' · ' + nickname : name, index + 1)];
+  });
   bonusPlayer.replaceChildren(...options);
-  if (selectedBonusPlayer) bonusPlayer.value = selectedBonusPlayer;
+  if (options.some(option => option.value === selectedBonusPlayer)) bonusPlayer.value = selectedBonusPlayer;
   const selectedPhotoPlayer = photoPlayer.value;
   photoPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
-  if (selectedPhotoPlayer) photoPlayer.value = selectedPhotoPlayer;
+  if (options.some(option => option.value === selectedPhotoPlayer)) photoPlayer.value = selectedPhotoPlayer;
   const selectedEditor = editPlayer.value;
   editPlayer.replaceChildren(...options.map(option => option.cloneNode(true)));
-  if (selectedEditor) editPlayer.value = selectedEditor;
+  if (options.some(option => option.value === selectedEditor)) editPlayer.value = selectedEditor;
   const selectedTeam = teamEditor.value;
   const teams = Object.entries(state.playerTeams).sort(([,a],[,b]) => a.name.localeCompare(b.name, 'it'));
   const teamOptions = () => teams.map(([id,team]) => new Option(team.name,id));
@@ -271,6 +274,12 @@ async function start() {
     save(teamForm, {action:teamId ? 'editPlayerTeam' : 'createPlayerTeam',id:teamId,name,link}, 'Team salvato.');
   });
   editPlayer.addEventListener('change', showPlayer);
+  byId('remove-player').addEventListener('click', () => {
+    const id = Number(editPlayer.value);
+    const player = state.players[id - 1];
+    if (!player || !window.confirm('Eliminare «' + player[0] + '»? Il suo posto si libererà in tutte le squadre.')) return;
+    save(editPlayerForm, {action:'removePlayer',id}, 'Giocatore eliminato.');
+  });
   bind(editPlayerForm, 'editPlayer', 'Giocatore aggiornato.');
   bind(byId('player-form'), 'addPlayer', 'Giocatore aggiunto alla rosa.');
 }

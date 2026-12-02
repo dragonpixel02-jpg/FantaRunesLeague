@@ -11,8 +11,8 @@ function renderPlayerRankings(state) {
   const picks = new Map();
   const captains = new Map();
   for (const team of state.ranking) {
-    for (const id of team.players) picks.set(id, (picks.get(id) ?? 0) + 1);
-    captains.set(team.captain, (captains.get(team.captain) ?? 0) + 1);
+    for (const id of team.players) if (id) picks.set(id, (picks.get(id) ?? 0) + 1);
+    if (team.captain) captains.set(team.captain, (captains.get(team.captain) ?? 0) + 1);
   }
   const metrics = [
     {title:'Più scelti', values:picks, unit:value => value === 1 ? 'squadra' : 'squadre', empty:'Nessuna formazione salvata.'},
@@ -26,8 +26,11 @@ function renderPlayerRankings(state) {
     const heading = document.createElement('h3');
     heading.textContent = title;
     panel.append(heading);
-    const entries = state.players.map(([name,nickname,link], index) =>
-      ({name,nickname,link,value:values.get(index + 1) ?? 0}))
+    const entries = state.players.flatMap((player, index) => {
+      if (!player) return [];
+      const [name,nickname,link] = player;
+      return [{name,nickname,link,value:values.get(index + 1) ?? 0}];
+    })
       .filter(({value}) => value > 0)
       .sort((a,b) => b.value - a.value || a.name.localeCompare(b.name, 'it'));
     if (!entries.length) {
@@ -103,10 +106,10 @@ async function start() {
       const members = document.createElement('ul');
       members.className = 'formation-grid';
       for (const id of team.players) {
-        const captain = id === team.captain;
-        members.append(formationCard(state.players[id - 1], {
-          id, captain, team:state.playerTeams?.[state.players[id - 1][3]], hasPhoto:state.photoIds?.includes(id),
-          points:(state.scores[id] ?? 0) * (captain ? state.captainMultiplier : 1)
+        const captain = Boolean(id && id === team.captain);
+        members.append(formationCard(state.players[id - 1] ?? [], {
+          id, captain, team:state.playerTeams?.[state.players[id - 1]?.[3]], hasPhoto:state.photoIds?.includes(id),
+          points:id ? (state.scores[id] ?? 0) * (captain ? state.captainMultiplier : 1) : undefined
         }));
       }
       card.append(heading, members);

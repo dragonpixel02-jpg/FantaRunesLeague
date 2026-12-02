@@ -14,6 +14,7 @@ const bonusKey = 'fanta:bonuses:{' + league.event.id + '}';
 const bonusPlayersKey = bonusKey + ':players';
 const playerTeamsKey = 'fanta:player-teams:' + league.event.id;
 const profilesKey = 'fanta:player-profiles:' + league.event.id;
+const removedPlayersKey = 'fanta:removed-players:' + league.event.id;
 const rosterKey = 'fanta:roster:{' + league.event.id + '}';
 
 function asMap(value) {
@@ -28,6 +29,18 @@ function asMap(value) {
 async function roster() {
   const extra = await redis('LRANGE', rosterKey, 0, -1);
   return [...league.players, ...(extra ?? []).map(value => JSON.parse(value))];
+}
+
+async function removedPlayers() {
+  return new Set((await redis('SMEMBERS', removedPlayersKey) ?? []).map(Number));
+}
+
+function visibleFormation(team, removed) {
+  return team ? {
+    players:team.players.map(id => removed.has(id) ? null : id),
+    captain:removed.has(team.captain) ? null : team.captain,
+    teamName:team.teamName ?? ''
+  } : null;
 }
 
 function canManage(user) {
@@ -184,6 +197,14 @@ async function manage(req, res) {
     await redis('HSET', playerTeamsKey, id, JSON.stringify({name,link}));
     return json(res, creating ? 201 : 200, {saved:true,id});
   }
+  if (action === 'removePlayer') {
+    const {id} = req.body;
+    if (!Number.isInteger(id) || id < 1 || id > (await roster()).length) {
+      return json(res, 400, {error:'Giocatore non valido.'});
+    }
+    await redis('SADD', removedPlayersKey, id);
+    return json(res, 200, {saved:true});
+  }
   if (action === 'editPlayer') {
     const {id} = req.body;
     const name = clean(req.body.name, 80);
@@ -252,13 +273,13 @@ export default async function handler(req, res) {
       const view = new URL(req.url ?? '/', 'http://localhost').searchParams.get('view');
       if (view === 'account') {
         if (!user) return json(res, 200, {user:null,team:null,admin:false});
-        const [own, avatar] = storage ? await Promise.all([
+        const [own, avatar, removed] = storage ? await Promise.all([
           redis('HGET', teamsKey, user.id),
-          user.avatar === undefined ? redis('HGET', avatarsKey, user.id) : user.avatar
-        ]) : [null,user.avatar];
+          user.avatar === undefined ? redis('HGET', avatarsKey, user.id) : user.avatar, removedPlayers()
+        ]) : [null,user.avatar,new Set()];
         const team = own ? JSON.parse(own) : null;
         return json(res, 200, {user:{name:user.name,avatar:discordAvatar(user.id, avatar)},
-          team:team ? {players:team.players,captain:team.captain,teamName:team.teamName ?? ''} : null,admin});
+          team:visibleFormation(team, removed),admin});
       }
       const publicView = ['roster','ranking','scores'].includes(view);
       const cache = value => {
@@ -280,10 +301,10 @@ export default async function handler(req, res) {
       const popularRequest = storage && view === 'roster' ? redis('HGETALL', teamsKey) : null;
       const rosterRequest = storage && view !== 'scores' ? Promise.all([
         roster(), redis('HKEYS', photosKey), redis('HGETALL', profilesKey),
-        redis('HGETALL', playerTeamsKey), redis('HKEYS', teamLogosKey)
+        redis('HGETALL', playerTeamsKey), redis('HKEYS', teamLogosKey), removedPlayers()
       ]) : [];
       const [rosterData, scoringData, popularTeams] = await Promise.all([rosterRequest, scoringRequest, popularRequest]);
-      const [basePlayers = league.players, photoIds = [], profiles, playerTeamRecords, teamLogoIds] = rosterData;
+      const [basePlayers = league.players, photoIds = [], profiles, playerTeamRecords, teamLogoIds, removed = new Set()] = rosterData;
       const uploadedLogos = new Set(teamLogoIds ?? []);
       const playerTeams = Object.fromEntries(Object.entries(asMap(playerTeamRecords)).map(([id,value]) => {
         const team = JSON.parse(value);
@@ -293,7 +314,8 @@ export default async function handler(req, res) {
         return [id,{...team, logo:uploadedLogos.has(id) ? '/api/photo?team=' + encodeURIComponent(id) : officialLogo}];
       }));
       const overrides = asMap(profiles);
-      const players = basePlayers.map((player,index) => overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player);
+      const players = basePlayers.map((player,index) => removed.has(index + 1) ? null :
+        (overrides[index + 1] ? JSON.parse(overrides[index + 1]) : player));
       const publicRoster = {players, playerTeams, photoIds:(photoIds ?? []).map(Number),
         storage, auth:authReady(), open:isOpen(), captainMultiplier:league.event.captainMultiplier};
       if (view === 'roster') {
@@ -301,7 +323,7 @@ export default async function handler(req, res) {
         for (const raw of Object.values(asMap(popularTeams))) {
           const team = JSON.parse(raw);
           if (!validTeam(team, players.length)) continue;
-          for (const id of team.players) picks.set(id, (picks.get(id) ?? 0) + 1);
+          for (const id of team.players) if (players[id - 1]) picks.set(id, (picks.get(id) ?? 0) + 1);
         }
         const popular = [...picks].sort(([a,countA],[b,countB]) =>
           countB - countA || players[a - 1][0].localeCompare(players[b - 1][0], 'it')
@@ -359,16 +381,18 @@ export default async function handler(req, res) {
       for (const bonus of bonuses) {
         for (const id of bonus.players) scores[id] = (scores[id] ?? 0) + bonus.points;
       }
+      for (const id of removed) delete scores[id];
       const teams = Object.values(asMap(all)).map(value => JSON.parse(value))
         .filter(team => validTeam(team, players.length));
       const avatars = asMap(avatarRecords);
       const ranking = teams.map(team => ({
-        name:team.name, teamName:team.teamName ?? '', avatar:discordAvatar(team.owner, avatars[team.owner]), players:team.players, captain:team.captain, points:points(team, scores)
+        name:team.name, avatar:discordAvatar(team.owner, avatars[team.owner]),
+        ...visibleFormation(team, removed), points:points(team, scores)
       })).sort((a,b) => b.points - a.points || Number(Boolean(b.teamName)) - Number(Boolean(a.teamName)) ||
         a.name.localeCompare(b.name, 'it'));
       if (view === 'ranking') return cache({...publicRoster,ranking,scores});
       const own = teams.find(team => team.owner === user?.id);
-      return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:own ? {players:own.players,captain:own.captain,teamName:own.teamName ?? ''} : null,
+      return json(res, 200, {user:user ? {name:user.name,avatar:discordAvatar(user.id, user.avatar ?? avatars[user.id])} : null, team:visibleFormation(own, removed),
         ranking, captainMultiplier:league.event.captainMultiplier, open:isOpen(), storage, auth:authReady(), admin, events:events.map(({id,name,description,overrides}) => ({id,name,description,overrides})), bonuses, players, playerTeams, photoIds:(photoIds ?? []).map(Number), byEvent, scores, placementPoints:activePoints, placementLabels, scoringRules:admin ? {tops:tops.map(top => ({...top,players:[...topPlayers[top.id]]})),legacy} : undefined});
     }
     if (req.method !== 'POST') return json(res, 405, {});
@@ -377,9 +401,10 @@ export default async function handler(req, res) {
     if (req.body?.action && !admin) return json(res, 403, {error:'Operazione riservata agli amministratori.'});
     if (!storage) return json(res, 503, {error:'Archivio non configurato.'});
     if (req.body?.action) return await manage(req, res);
-    const players = await roster();
+    const [players, removed] = await Promise.all([roster(), removedPlayers()]);
     const team = req.body;
     if (!validTeam(team, players.length)) return json(res, 400, {error:'Scegli tre giocatori diversi e un capitano.'});
+    if (team.players.some(id => removed.has(id))) return json(res, 409, {error:'Un giocatore è stato rimosso dalla rosa. Ricarica la pagina e scegli un sostituto.'});
     if (!isOpen()) return json(res, 409, {error:'Le iscrizioni sono chiuse.'});
     if (team.teamName !== undefined && (typeof team.teamName !== 'string' || team.teamName.trim().length > 30)) {
       return json(res, 400, {error:'Il nome squadra può contenere al massimo 30 caratteri.'});

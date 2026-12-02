@@ -44,13 +44,13 @@ async function start() {
   let draft;
   try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch {}
   if (!Array.isArray(draft?.players) || draft.players.length > event.teamSize ||
-      new Set(draft.players).size !== draft.players.length ||
-      !draft.players.every(id => Number.isInteger(id) && players[id-1])) draft = null;
+      new Set(draft.players.filter(Boolean)).size !== draft.players.filter(Boolean).length ||
+      !draft.players.every(id => id === null || (Number.isInteger(id) && players[id-1]))) draft = null;
   const closesAt = event.closesAt ? Date.parse(event.closesAt) : NaN;
   let closed = status?.open === false || Date.now() >= closesAt;
   const formation = closed ? status?.team : (draft ?? status?.team);
-  let selected = formation?.players ?? [];
-  let captain = formation?.captain ?? null;
+  let selected = (formation?.players ?? []).map(id => players[id - 1] ? id : null);
+  let captain = selected.includes(formation?.captain) ? formation.captain : null;
   const teamName = byId('team-name');
   teamName.value = typeof formation?.teamName === 'string' ? formation.teamName : status?.team?.teamName ?? '';
   const teamFilter = byId('team-filter');
@@ -84,6 +84,7 @@ async function start() {
   const memberships = new Map(teams.map(([id,team]) => [id, {team, entries:[]}]));
   const independent = {team:null, entries:[]};
   players.forEach((player,index) => {
+    if (!player) return;
     const [, , link, teamId] = player;
     const id = index + 1;
     const group = memberships.get(teamId) ?? independent;
@@ -144,12 +145,16 @@ async function start() {
         button.append(portrait);
         button.addEventListener('click', () => {
           if (active) {
-            selected = selected.filter(player => player !== id);
+            selected = selected.map(player => player === id ? null : player);
             if (captain === id) captain = null;
-          } else if (selected.length >= event.teamSize) {
+          } else if (selected.filter(Boolean).length >= event.teamSize) {
             feedback.textContent = 'Rimuovi un giocatore per fare spazio.';
             return;
-          } else selected = [...selected,id];
+          } else {
+            const vacancy = selected.indexOf(null);
+            if (vacancy < 0) selected = [...selected,id];
+            else selected[vacancy] = id;
+          }
           updateDraft();
           list.querySelector('[data-player-id="' + id + '"]')?.focus();
         });
@@ -168,7 +173,7 @@ async function start() {
       list.append(section);
     }
     if (!list.childElementCount) list.textContent = 'Nessun giocatore trovato.';
-    byId('count').textContent = selected.length + ' / ' + event.teamSize + ' giocatori';
+    byId('count').textContent = selected.filter(Boolean).length + ' / ' + event.teamSize + ' giocatori';
     byId('selection').replaceChildren(...Array.from({length:event.teamSize}, (_, index) => {
       const id = selected[index];
       const row = formationCard(players[id-1] ?? [], {
@@ -192,7 +197,7 @@ async function start() {
       return row;
     }));
     teamName.disabled = saving || closed;
-    save.disabled = saving || closed || selected.length !== event.teamSize || !captain;
+    save.disabled = saving || closed || selected.filter(Boolean).length !== event.teamSize || !captain;
     save.textContent = saving ? 'Salvataggio…' : status?.user ? 'Salva formazione' : 'Accedi e salva';
   }
   function formationPayload() {
