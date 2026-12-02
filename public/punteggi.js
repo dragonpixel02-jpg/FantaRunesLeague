@@ -5,7 +5,9 @@ const byId = id => document.getElementById(id);
 const topIcons = {top16:'🎟️',top8:'⚔️',top4:'🥉',top2:'🥈',top1:'🏆'};
 const eventIcons = {
   'gatto babuzze':'🐱', "sick's heaven":'🎙️', 'triade piccante':'🌶️',
-  "abbraccio con l’host":'🫂', 'quota rosa':'🎀', cheater:'🚫'
+  "abbraccio con l’host":'🫂', 'quota rosa':'🎀', cheater:'🚫',
+  'rip prime':'🎫', drop:'🚪', 'timido in streaming':'🙈', 'no cap':'🧢',
+  'grande vittoria per gli hge':'📣', 'er della special':'🖐️', mindsettata:'🃏'
 };
 
 function eventCard({name, points, icon, description, featured = false}) {
