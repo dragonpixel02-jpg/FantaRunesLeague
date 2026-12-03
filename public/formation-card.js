@@ -69,7 +69,7 @@ export function formationCard([name, nickname, link], {id, hasPhoto, captain = f
   if (captain) {
     const badge = document.createElement('span');
     badge.className = 'captain-badge';
-    badge.textContent = '♛ Capitano';
+    badge.textContent = id === 18 ? '♛ Captain' : '♛ Capitano';
     card.append(badge);
   }
   if (points !== undefined) {
